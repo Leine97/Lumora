@@ -1,0 +1,40 @@
+{
+  "productName": "Lumora",
+  "version": "0.2.0",
+  "identifier": "app.lumora.jellyfin",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Lumora",
+        "width": 1380,
+        "height": 890,
+        "minWidth": 920,
+        "minHeight": 600,
+        "center": true,
+        "theme": "Dark",
+        "backgroundColor": "#101113"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: http://127.0.0.1:*; media-src 'self' blob: http://127.0.0.1:*; connect-src ipc: http://ipc.localhost 'self' http://127.0.0.1:*; worker-src 'self' blob:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "copyright": "Copyright \u00a9 2026 Leine97",
+    "license": "GPL-3.0-only",
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico",
+      "icons/128x128.png"
+    ]
+  }
+}

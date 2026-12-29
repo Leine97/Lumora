@@ -1,0 +1,172 @@
+/* TV uses a fixed viewing scale and one focus stop per poster. */
+.tv {
+  --pad: 32px;
+  font-size: 16px;
+}
+.tv * {
+  scrollbar-width: none;
+  scroll-margin: 10px;
+}
+.tv .mobileOnly,
+.tv .picture .round,
+.tv .shelf h2 .icon,
+.tv header kbd {
+  display: none;
+}
+.tv nav {
+  width: 224px;
+  padding: 30px 12px 20px 24px;
+}
+.tv nav .logo {
+  margin-bottom: 20px;
+}
+.tv nav button {
+  min-height: 44px;
+  font-size: 16px;
+  gap: 10px;
+  padding: 0 10px;
+}
+.tv nav button span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.tv nav .links {
+  padding: 6px;
+  margin: -6px;
+}
+.tv header {
+  height: 76px;
+  padding-right: 42px;
+}
+.tv .search {
+  font-size: 16px;
+}
+.tv main {
+  padding-right: 44px;
+}
+.tv .hero.spotlight {
+  height: clamp(265px, 42vh, 455px);
+}
+.tv .spotlight .copy {
+  width: 75%;
+  max-width: 780px;
+}
+.tv .copy p,
+.tv .meta,
+.tv .caption b,
+.tv .shelf h2 button {
+  font-size: 16px;
+}
+.tv .caption span {
+  font-size: 14px;
+}
+.tv .rail {
+  scroll-snap-type: none;
+  padding: 7px;
+  margin: -7px;
+}
+.tv .rail,
+.tv .grid {
+  --columns: 5;
+  --gap: 18px;
+}
+.tv .land {
+  --columns: 3;
+}
+.tv .card:focus-within .picture {
+  box-shadow:
+    0 0 0 2px #151517,
+    0 0 0 5px var(--accent);
+}
+.tv .card:focus-within .caption b {
+  color: var(--accent);
+}
+.tv
+  :is(button, input, select, textarea, summary, a, pre):focus:not(
+    .imageButton
+  ) {
+  outline: 3px solid var(--accent) !important;
+  outline-offset: 2px;
+}
+.tv nav button:focus {
+  background: var(--accent);
+  color: #181411;
+  outline-color: white !important;
+}
+.tv .player .controls button:focus {
+  background: #fff;
+  color: #161519;
+}
+.tv .player .bottom {
+  padding: 24px 5vw 5vh;
+}
+.tv .player .top {
+  padding: 4vh 5vw 65px;
+}
+.tv .player .options {
+  width: clamp(410px, 38vw, 600px);
+  right: 5vw;
+  bottom: 135px;
+  max-height: calc(100% - 165px);
+}
+.tv .player .options :is(label, button, select) {
+  font-size: 16px;
+}
+.tv .player .options button:focus,
+.tv .musicRail button:focus,
+.tv .queueList button:focus {
+  outline-offset: -3px;
+}
+.tv .player .controls button {
+  min-width: 52px;
+  min-height: 48px;
+}
+.tv .player .controls {
+  gap: 12px;
+}
+.tv .player .mainPlay {
+  order: 0;
+}
+.tv .player .rewind {
+  order: -1;
+}
+.tv .musicRail,
+.tv .queueList {
+  padding: 6px;
+}
+@media (min-width: 1600px) {
+  .tv body {
+    zoom: 1.45;
+  }
+  .tv .app,
+  .tv .welcome {
+    height: calc(100dvh / 1.45);
+  }
+  .tv .hero.spotlight {
+    height: 29vh;
+  }
+}
+@media (max-width: 1100px) {
+  .tv nav {
+    width: 175px;
+    padding-left: 15px;
+  }
+  .tv nav button {
+    font-size: 14px;
+  }
+  .tv main {
+    padding-inline: 22px;
+  }
+  .tv .rail,
+  .tv .grid {
+    --columns: 4;
+  }
+  .tv .land {
+    --columns: 3;
+  }
+  .tv .spotlight .copy p {
+    font-size: 14px;
+    -webkit-line-clamp: 2;
+  }
+}

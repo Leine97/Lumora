@@ -1,0 +1,1348 @@
+.mobileOnly {
+  display: none;
+}
+@media (max-width: 899px), (pointer: coarse) {
+  * {
+    -webkit-tap-highlight-color: transparent;
+    scrollbar-width: none;
+  }
+  body {
+    overscroll-behavior: none;
+  }
+  button {
+    touch-action: manipulation;
+  }
+  .mobileOnly {
+    display: flex;
+  }
+  .welcome {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    background:
+      linear-gradient(180deg, #10111333, #101113 32%),
+      url("/art/orbit.png") center top/100% auto no-repeat,
+      #101113;
+  }
+  .welcome article,
+  .welcome section {
+    width: min(88%, 410px);
+    margin-inline: auto;
+    flex: none;
+    padding: 0;
+    overflow: visible;
+    background: none;
+  }
+  .welcome article {
+    margin-top: auto;
+    padding: clamp(20px, 6dvh, 60px) 0 24px;
+  }
+  .welcome article:before,
+  .welcome article:after,
+  .welcome .intro,
+  .filmstrip,
+  .demo,
+  kbd,
+  .settingsAbout > div + div {
+    display: none;
+  }
+  .welcome section {
+    margin-bottom: auto;
+    padding-bottom: 18px;
+  }
+  .welcome form {
+    width: 100%;
+  }
+  .welcome h1 {
+    font-size: 25px;
+  }
+  .welcome form > p {
+    margin: 6px 0 14px;
+  }
+  .welcome label {
+    margin-top: 13px;
+    gap: 6px;
+  }
+  .welcome input:not([type="checkbox"]) {
+    height: 46px;
+    font-size: 16px;
+  }
+  .welcome form .primary {
+    margin-top: 18px;
+  }
+  .app {
+    --pad: clamp(14px, 4vw, 25px);
+    --dock: 64px;
+    --player-height: 0px;
+    padding-bottom: calc(var(--dock) + var(--player-height));
+  }
+  .app.withMusic {
+    --player-height: 68px;
+  }
+  .workspace {
+    width: 100%;
+  }
+  header {
+    height: 66px;
+    gap: 4px;
+    padding: 0 10px 0 6px;
+  }
+  header .icon {
+    width: 40px;
+    height: 42px;
+  }
+  header .spacer,
+  header button[title="Go back"]:disabled {
+    display: none;
+  }
+  header .search {
+    flex: 1;
+    min-width: 0;
+    gap: 8px;
+    padding: 0 12px;
+    margin: 0 2px;
+  }
+  header:has([title="Go back"]:disabled) {
+    padding-left: 12px;
+  }
+  .search input {
+    min-width: 0;
+    font-size: 14px;
+  }
+  main {
+    scrollbar-gutter: auto;
+    padding-bottom: 28px;
+    overscroll-behavior: contain;
+  }
+  .dock {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 8;
+    background: #101114;
+    border-top: 1px solid var(--line);
+    height: var(--dock);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .dock button {
+    flex-direction: column;
+    gap: 5px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 550;
+  }
+  .dock svg {
+    width: 22px;
+    height: 22px;
+  }
+  .dock .selected {
+    color: var(--accent);
+  }
+  .menuShade {
+    position: fixed;
+    inset: 0;
+    background: #0009;
+    z-index: 6;
+  }
+  nav {
+    display: none;
+  }
+  nav.menuOpen {
+    display: flex;
+    position: fixed;
+    inset: auto 0 var(--dock);
+    margin: auto;
+    width: min(100%, 520px);
+    padding: 12px 14px 6px;
+    background: #1a1b1f;
+    z-index: 7;
+    border-radius: 22px 22px 0 0;
+    max-height: 80dvh;
+    overflow: auto;
+  }
+  nav.menuOpen .logo,
+  nav.menuOpen .links > button:nth-child(-n + 3) {
+    display: none;
+  }
+  nav.menuOpen .links {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    flex: auto;
+    overflow: visible;
+  }
+  nav.menuOpen small {
+    grid-column: 1/-1;
+    margin: 14px 10px 6px;
+  }
+  nav.menuOpen button {
+    min-height: 44px;
+  }
+  nav.menuOpen .profile {
+    flex: none;
+  }
+  .toast,
+  .withMusic .toast {
+    max-width: 92vw;
+    width: max-content;
+    bottom: calc(var(--dock) + var(--player-height) + 10px);
+  }
+  h1,
+  .heading h1,
+  .downloads h1 {
+    font-size: 26px;
+    overflow-wrap: anywhere;
+  }
+  h2 {
+    font-size: 19px;
+    margin: 22px 0 12px;
+  }
+  .hero {
+    min-height: clamp(282px, 40dvh, 375px);
+    align-items: end;
+    clip-path: inset(0 round 16px);
+  }
+  .hero:after {
+    background:
+      linear-gradient(
+        0deg,
+        #090a0efa 0%,
+        #090a0ecd 25%,
+        #090a0e44 65%,
+        transparent
+      ),
+      linear-gradient(90deg, #090a0e40, transparent);
+  }
+  .hero > .cover img {
+    object-position: center 30%;
+  }
+  .copy {
+    width: 100%;
+    padding: 55px 16px 16px;
+  }
+  .copy h1 {
+    font-size: clamp(26px, 7vw, 37px);
+    margin: 8px 0;
+  }
+  .copy p {
+    font-size: 13px;
+  }
+  .copy .meta {
+    gap: 7px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    margin: 9px 0;
+  }
+  .actions {
+    margin-top: 14px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .actions .primary,
+  .actions .secondary {
+    padding: 0 15px;
+    min-width: 0;
+    height: 40px;
+    gap: 6px;
+  }
+  .actions .round {
+    width: 40px;
+    height: 40px;
+  }
+  .hero .dots {
+    top: 12px;
+    bottom: auto;
+    right: 12px;
+    margin: 0;
+  }
+  .dots .step {
+    width: 32px;
+    height: 34px;
+  }
+  .shelf h2 .icon,
+  .picture .round:not(.quick),
+  .picture:hover .cover:after {
+    display: none;
+  }
+  .shelf h2 button:first-child {
+    margin: 0;
+    padding: 8px 0;
+  }
+  .rail,
+  .grid {
+    --gap: 12px;
+    --columns: 3;
+  }
+  .grid.land {
+    --columns: 2;
+  }
+  .rail .card {
+    width: clamp(114px, 33cqw, 172px);
+  }
+  .rail.land .card {
+    width: clamp(205px, 65cqw, 288px);
+  }
+  .rail {
+    scroll-snap-type: x proximity;
+    overflow-y: hidden;
+    overscroll-behavior-inline: contain;
+  }
+  .rail .card {
+    scroll-snap-align: start;
+  }
+  .card {
+    position: relative;
+  }
+  .picture .quick,
+  .picture:hover .quick {
+    opacity: 1;
+    inset: auto 7px 7px auto;
+    width: 36px;
+    height: 36px;
+    background: #131419ca;
+    color: white;
+    transform: none;
+    border: 1px solid #ffffff36;
+    pointer-events: auto;
+  }
+  .picture .quick svg {
+    width: 16px;
+    height: 16px;
+  }
+  .cardMenu {
+    position: absolute;
+    bottom: 5px;
+    right: -4px;
+    width: 32px;
+    height: 38px;
+    z-index: 1;
+    color: #c1c2c7;
+  }
+  .cardMenu + .caption {
+    padding-right: 25px;
+  }
+  .caption b {
+    font-size: 13px;
+  }
+  .caption span {
+    font-size: 11px;
+  }
+  .heading,
+  .seasonHeading {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .heading > div {
+    max-width: 100%;
+    gap: 6px;
+  }
+  .heading select,
+  .seasonHeading select {
+    padding-block: 10px;
+    max-width: 46%;
+  }
+  .seasonHeading .spacer {
+    display: none;
+  }
+  .seasonDownload {
+    padding: 0 12px;
+    height: 36px;
+  }
+  .episode {
+    gap: 2px;
+    padding: 12px 0;
+  }
+  .episode > button:first-child {
+    gap: 9px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .episode .cover {
+    width: clamp(80px, 26cqw, 140px);
+  }
+  .episode p,
+  .episode span {
+    display: none;
+  }
+  .episode .icon {
+    width: 34px;
+  }
+  .synopsis {
+    margin-top: 14px;
+  }
+  .account,
+  .settings section,
+  .settings section.spotSettings {
+    padding: 16px;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .account > div {
+    min-width: 0;
+    flex: 1 1 65%;
+  }
+  .accountActions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .accountActions > :last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+  .account .uiLocale select {
+    width: 100%;
+    padding-inline: 26px;
+    font-size: 12px;
+  }
+  .account .uiLocale svg {
+    left: 10px;
+  }
+  .account .uiLocale svg:last-child {
+    left: auto;
+    right: 10px;
+  }
+  .account .accountActions button {
+    height: auto;
+    min-height: 42px;
+    padding: 6px;
+    gap: 5px;
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .account .accountActions button svg {
+    width: 16px;
+  }
+  .account button {
+    font-size: 12px;
+    padding: 0 12px;
+  }
+  .settings,
+  .settingsAbout,
+  .audioPrefs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    margin-top: 14px;
+  }
+  .spotSettings label,
+  .spotSettings > div {
+    width: 100%;
+    min-width: 0;
+  }
+  .spotSettings label:not(.check) {
+    margin: 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .spotSettings select,
+  .playbackPrefs select,
+  .audioPrefs select {
+    max-width: 59%;
+    min-width: 0;
+    font-size: 12px;
+    text-overflow: ellipsis;
+  }
+  .settings label {
+    font-size: 13px;
+  }
+  .storage > div,
+  .downloads h1,
+  .downloads article {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .storage > div > div {
+    flex-basis: 100%;
+  }
+  .downloads article {
+    padding: 10px;
+    overflow-wrap: anywhere;
+  }
+  .downloads .localPlay {
+    width: 88px;
+  }
+  .downloads b {
+    font-size: 13px;
+  }
+  .downloads p {
+    font-size: 12px;
+  }
+  .musicTabs {
+    overflow-x: auto;
+    gap: 4px;
+  }
+  .musicTabs button {
+    flex: none;
+    min-height: 40px;
+    padding-inline: 12px;
+  }
+  .albumGrid {
+    grid-template-columns: repeat(auto-fill, minmax(min(134px, 45%), 1fr));
+    gap: 14px;
+  }
+  .albumHead {
+    flex-direction: column;
+    text-align: center;
+    padding: 16px;
+    gap: 14px;
+  }
+  .albumHead h1 {
+    font-size: 25px;
+    overflow-wrap: anywhere;
+  }
+  .albumHead small,
+  .albumHead > div > div,
+  .musicActions {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .albumHead > div {
+    max-width: 100%;
+  }
+  .albumHead > div > div button,
+  .musicActions button {
+    padding: 0 13px;
+  }
+  .songRow {
+    gap: 0;
+    padding: 0;
+  }
+  .songRow .songAlbum,
+  .songRow time,
+  .songMain > span:first-child:not(.sleeve) {
+    display: none;
+  }
+  .songRow .icon {
+    width: 31px;
+    height: 42px;
+  }
+  .songMain {
+    min-width: 0;
+  }
+  .videoRow {
+    gap: 9px;
+    padding: 10px 0;
+    overflow-wrap: anywhere;
+  }
+  .videoRow > span {
+    display: none;
+  }
+  .videoThumb {
+    width: 28%;
+  }
+  .musicBar {
+    bottom: var(--dock);
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    padding: 0 10px;
+    gap: 3px;
+  }
+  .musicBar .songInfo {
+    gap: 9px;
+  }
+  .musicBar .transport {
+    gap: 0;
+  }
+  .musicBar .transport .icon:not([title="Next track"]),
+  .musicBar time,
+  .musicTools input,
+  .musicTools button:not(:first-child) {
+    display: none;
+  }
+  .musicQueue {
+    bottom: calc(var(--player-height) + var(--dock) + 8px);
+    right: 10px;
+    width: min(380px, 100vw - 20px);
+    max-height: calc(100dvh - 158px);
+  }
+  .musicArt {
+    bottom: calc(var(--player-height) + var(--dock));
+    text-align: center;
+    overflow: auto;
+  }
+  .app.withMusic:has(.musicArt) {
+    --player-height: 134px;
+  }
+  .musicArt .sleeve {
+    width: min(76vw, 100dvh - 355px);
+  }
+  .musicBar:has(.art-toggle[aria-expanded="true"]) {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: 1fr 1fr;
+    padding: 5px 16px;
+  }
+  .app:has(.musicArt) .transport {
+    grid-row: 2;
+    grid-column: 1/-1;
+    justify-content: space-evenly;
+  }
+  .app:has(.musicArt) .transport .icon,
+  .app:has(.musicArt) .musicTools button:last-child {
+    display: flex;
+  }
+  .player .top {
+    padding: 12px 10px 30px;
+    gap: 6px;
+  }
+  .player .top > div {
+    min-width: 0;
+  }
+  .top b,
+  .top span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .player .bottom {
+    padding: 32px 10px 10px;
+  }
+  .timeline {
+    gap: 9px;
+    font-size: 11px;
+    margin: 0 5px 4px;
+  }
+  .timeline input {
+    min-width: 0;
+  }
+  .controls {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .player .controls button {
+    padding: 0;
+    min-width: 0;
+    flex: 0 1 46px;
+  }
+  .player .videoTransport {
+    position: fixed;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    gap: clamp(24px, 6vw, 56px);
+    pointer-events: none;
+  }
+  .player .videoTransport[data-busy="true"] {
+    display: none;
+  }
+  .player.show .videoTransport button {
+    pointer-events: auto;
+  }
+  .player .controls .videoTransport button {
+    flex: none;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: rgb(10 11 14 / 62%);
+    color: white;
+    box-shadow: 0 2px 12px #0002;
+  }
+  .player .videoTransport .rewind {
+    order: -1;
+  }
+  .player .controls .videoTransport .mainPlay {
+    width: 70px;
+    height: 70px;
+    background: rgb(10 11 14 / 76%);
+  }
+  .player .videoTransport .mainPlay svg {
+    width: 34px;
+    height: 34px;
+  }
+  .player .videoTransport .lucide-play {
+    margin-left: 3px;
+  }
+  .player .videoTransport .jump svg {
+    width: 32px;
+    height: 32px;
+    stroke-width: 1.75;
+  }
+  .player .videoTransport .jump b {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .player .controls .videoTransport button:active {
+    background: #252529dd;
+    color: var(--accent);
+  }
+  .player .controls input,
+  .controls button span,
+  .controls button[title="Picture in picture"] {
+    display: none;
+  }
+  .controls svg {
+    width: 21px;
+    height: 21px;
+  }
+  .player.immersive .top,
+  .player.immersive .bottom {
+    padding-inline: max(34px, 5vw);
+  }
+  .player:has(.options) :is(.top, .bottom) {
+    visibility: hidden;
+    transition: none;
+    pointer-events: none;
+  }
+  .player .options:is(.episodes, .playback, .subtitles) {
+    --gutter: clamp(14px, 4vw, 22px);
+    inset: auto 0 0;
+    margin-inline: auto;
+    width: min(100%, 560px);
+    max-height: min(80dvh, 740px);
+    padding: 0 var(--gutter) 18px;
+    background: linear-gradient(155deg, #26262bfa, #141519fa);
+    border-radius: 24px 24px 0 0;
+    overscroll-behavior: contain;
+    scroll-padding-top: 68px;
+  }
+  .player .options :is(.menuHead, h3) {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    flex: none;
+    padding: 10px 0;
+    margin: 0 0 10px;
+    min-height: 62px;
+    background: #242429;
+    border-bottom: 1px solid var(--line);
+  }
+  .player .options h3 button,
+  .player .menuHead button[title] {
+    width: 42px;
+    height: 42px;
+    flex: none;
+  }
+  .player .menuTabs {
+    flex: 1;
+    min-width: 0;
+    gap: 3px;
+  }
+  .player .menuTabs button {
+    flex: 1;
+    padding: 0 4px;
+    font-size: clamp(12px, 3.55vw, 14px);
+    height: 42px;
+  }
+  .player .choices button {
+    height: 40px;
+    font-size: 13px;
+  }
+  .player .speeds {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    padding: 4px;
+  }
+  .player .speedHead {
+    padding: 9px 4px 14px;
+  }
+  .player .preference,
+  .player .pickList button {
+    padding: 14px 6px;
+    min-height: 50px;
+    overflow-wrap: anywhere;
+  }
+  .player .preference small {
+    line-height: 1.45;
+  }
+  .player .pictureTools label {
+    height: 54px;
+    grid-template-columns: 18px 78px 1fr 40px;
+    gap: 8px;
+  }
+  .player .options label.adjust {
+    margin: 20px 0;
+  }
+  .player .options label.adjust input[type="range"] {
+    margin: 18px 0 10px;
+  }
+  .player .options input[type="range"]::-webkit-slider-thumb {
+    height: 19px;
+    width: 19px;
+  }
+  .player .options.subtitles {
+    max-height: min(72dvh, 620px);
+  }
+  .player .subtitles > label:not(.adjust) {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .player .subtitles select {
+    max-width: 100%;
+    width: 100%;
+    height: 44px;
+  }
+  .player .timing button {
+    height: 44px;
+  }
+  .player .palette {
+    margin: 16px 0;
+    flex-wrap: wrap;
+  }
+  .player .palette div {
+    gap: 12px;
+  }
+  .player .palette button,
+  .player .options .palette input[type="color"] {
+    height: 29px;
+    width: 29px;
+  }
+  .player .captions.previewing {
+    inset: 9% 6% auto;
+    max-height: 17%;
+    overflow: hidden;
+    transform: none !important;
+  }
+  .player .seasonLine {
+    flex: none;
+    gap: 8px;
+  }
+  .player .queueEntry {
+    padding: 5px 3px;
+  }
+  .player .queueLine .queueTitle {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    align-content: center;
+    padding: 7px 2px;
+    gap: 4px 8px;
+    min-height: 50px;
+    height: auto;
+  }
+  .player .queueTitle > svg:last-child {
+    display: none;
+  }
+  .player .queueTitle strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+  .player .queueTitle small {
+    grid-column: 2;
+    font-size: 10px;
+  }
+  .player .queueLine > button:not(.queueTitle) {
+    width: 39px;
+    height: 44px;
+  }
+  .player .queueInfo {
+    gap: 10px;
+    padding: 6px 6px 12px;
+  }
+  .player .queueInfo p {
+    font-size: 12px;
+  }
+  .player .queueList {
+    min-height: 0;
+    margin-inline: -6px;
+    padding: 0;
+  }
+  .player .resetLook {
+    padding: 12px;
+    font-size: 13px;
+  }
+  .player .failure {
+    width: min(380px, 92vw);
+  }
+  .player .skipPrompt {
+    right: 7%;
+    bottom: 10%;
+    padding: 11px 16px;
+  }
+  .player.show .skipPrompt {
+    bottom: 106px;
+  }
+  .player:has(.options) .skipPrompt {
+    display: none;
+  }
+}
+@media (max-width: 530px) {
+  .controls .spacer,
+  .controls .videoMute {
+    display: none;
+  }
+  .grid.land {
+    --columns: 1;
+  }
+}
+@media (min-width: 600px) and (pointer: coarse) {
+  .grid {
+    --columns: 4;
+  }
+  .grid.land {
+    --columns: 3;
+  }
+}
+@media (max-height: 500px) and (pointer: coarse) {
+  .app {
+    --dock: 50px;
+  }
+  .dock button {
+    gap: 2px;
+  }
+  header {
+    height: 52px;
+  }
+  .hero {
+    min-height: 215px;
+  }
+  .player .top {
+    padding: 6px 12px 14px;
+  }
+  .player.show .skipPrompt {
+    bottom: 80px;
+  }
+  .player .bottom {
+    padding: 12px 18px 4px;
+  }
+}
+
+@media (max-width: 899px), (pointer: coarse) {
+  .updatePrompt {
+    right: 12px;
+    bottom: 12px;
+    width: min(354px, 100vw - 24px);
+    padding: 16px;
+  }
+  .updatePrompt > div,
+  .updates > div + div {
+    flex-wrap: wrap;
+  }
+  .settings .updates {
+    grid-template-columns: 1fr;
+  }
+  .lockVideo {
+    margin-left: auto;
+    flex: none;
+  }
+  .player .top > div {
+    overflow: hidden;
+  }
+  .player .top h3 {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .player .top span[role="status"] {
+    display: none;
+  }
+  .player:has(.touchLock) :is(.top, .bottom, .skipPrompt) {
+    visibility: hidden;
+    transition: none;
+    pointer-events: none;
+  }
+  .player:has(.touchLock) {
+    touch-action: none;
+  }
+  .touchLock {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    touch-action: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .touchLock button {
+    position: absolute;
+    bottom: 12%;
+    right: 7%;
+    padding: 14px 18px;
+    gap: 10px;
+    border-radius: 28px;
+    border: 1px solid #fff4;
+    background: #19191eee;
+    font-size: 14px;
+    color: #fff;
+    isolation: isolate;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.16s;
+    touch-action: none;
+  }
+  .touchLock .visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .touchLock svg {
+    color: var(--accent);
+  }
+  .touchLock [data-holding="true"]:before {
+    position: absolute;
+    content: "";
+    inset: 0;
+    background: #994819;
+    transform-origin: left;
+    animation: holdUnlock 2s linear both;
+    z-index: -1;
+  }
+}
+@keyframes holdUnlock {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (max-width: 899px), (pointer: coarse) {
+  .musicBar .songInfo {
+    gap: 5px;
+  }
+  .musicBar .songInfo .icon,
+  .musicBar .musicTools .icon {
+    flex: none;
+  }
+  .musicBar .songText {
+    flex: 1;
+  }
+  .musicBar .songText b,
+  .musicBar .songText p {
+    max-width: 100%;
+  }
+  .songMain > span:last-child {
+    min-width: 0;
+  }
+  .musicArt strong {
+    overflow-wrap: anywhere;
+  }
+  .musicArt > div {
+    max-width: 92vw;
+  }
+  .musicArt .sleeve {
+    width: min(78vw, max(95px, 100dvh - 355px));
+    flex: none;
+  }
+  .musicQueue,
+  .musicArt {
+    overscroll-behavior: contain;
+  }
+}
+
+@media (orientation: landscape) and (max-width: 899px),
+  (orientation: landscape) and (pointer: coarse) {
+  .player .options:is(.episodes, .subtitles, .playback) {
+    inset: 8px max(16px, 5vw) 8px auto;
+    border-radius: 20px;
+    max-height: none;
+    width: min(460px, 66vw);
+    padding-inline: 18px;
+  }
+  .player .options.episodes {
+    width: min(590px, 80vw);
+  }
+  .player .captions.previewing {
+    inset: auto min(74vw, calc(470px + 5vw)) 12% 5%;
+    max-height: 70%;
+  }
+  .player .subtitles > label:not(.adjust) {
+    flex-direction: row;
+    align-items: center;
+  }
+  .player .options :is(.menuHead, h3) {
+    min-height: 54px;
+    padding-block: 6px;
+    margin-bottom: 6px;
+  }
+  .player .queueLine .queueTitle {
+    display: flex;
+    min-height: 46px;
+  }
+  .player .queueEntry {
+    padding-block: 2px;
+  }
+  .player .queueTitle strong {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .player .queueTitle small {
+    flex: none;
+  }
+  .player .options .skipping > div {
+    padding-block: 3px;
+  }
+  .player .options .pictureTools label {
+    height: 46px;
+  }
+  .player .options .resetPicture {
+    margin-top: 5px;
+  }
+  .player .options .preference {
+    padding-block: 9px;
+  }
+  .player .options .speedHead {
+    padding-block: 6px 10px;
+  }
+  .player .options .speeds {
+    margin-bottom: 5px;
+  }
+  .player .options .timing,
+  .player .options .palette,
+  .player .subtitles > label:not(.adjust) {
+    margin-block: 5px;
+    min-height: 44px;
+  }
+  .player .subtitles label.adjust {
+    display: grid;
+    grid-template-columns: minmax(0, 40%) 1fr;
+    gap: 14px;
+    align-items: center;
+    margin: 0;
+    min-height: 44px;
+  }
+  .player .subtitles label.adjust input[type="range"] {
+    margin: 0;
+  }
+  .player .subtitles label.adjust span {
+    gap: 4px;
+  }
+  .player .subtitles select {
+    width: 63%;
+  }
+}
+@media (min-width: 660px) and (max-width: 899px),
+  (min-width: 660px) and (pointer: coarse) {
+  .account .accountActions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .account .uiLocale select {
+    width: 134px;
+  }
+  .account .accountActions button {
+    padding-inline: 12px;
+  }
+}
+
+@media (max-width: 349px) {
+  .accountActions .manage,
+  .accountActions .manage + button {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 899px), (pointer: coarse) {
+  .details .actions {
+    max-width: 440px;
+    gap: 10px;
+  }
+  .details .actions > .primary {
+    flex: 1 0 100%;
+    height: 46px;
+    font-size: 15px;
+  }
+  .details .actions:has(.restartTitle) > .primary {
+    flex-basis: calc(100% - 56px);
+  }
+  .details .actions > .round {
+    height: 44px;
+    width: 44px;
+  }
+  .details .actions > .restartTitle {
+    height: 46px;
+    width: 46px;
+  }
+  .details .actions > .round:not(.restartTitle) {
+    order: 2;
+  }
+  .details .actions .watchControl {
+    flex: 1;
+    order: 1;
+  }
+  .details .watchControl .secondary {
+    flex: 1;
+    height: 44px;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+  .details .watchControl .watchLong {
+    display: none;
+  }
+  .details .actions > .round,
+  .details .watchControl .secondary {
+    background: #242429d9;
+    border: 1px solid #ffffff14;
+  }
+  .details .watchControl .icon {
+    flex: none;
+  }
+  .details .copy {
+    padding-inline: 16px;
+  }
+  .player .pickList > button span,
+  .player .preference small {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    text-wrap: balance;
+    line-height: 1.35;
+  }
+  .player .pageTracks {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    grid-column: 1/-1;
+    color: var(--muted);
+  }
+  .player .pageTracks button {
+    width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+  .player .pickList > button {
+    padding: 6px 12px;
+    min-height: 46px;
+  }
+}
+@media (orientation: landscape) and (max-width: 899px),
+  (orientation: landscape) and (pointer: coarse) {
+  .player .options.playback:has(.playChoices, .pickList) {
+    width: min(660px, 90vw);
+    padding-bottom: 12px;
+  }
+  .player .playChoices {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 22px;
+    align-items: center;
+    padding-top: clamp(4px, 4vh, 24px);
+  }
+  .player .streamChoices {
+    display: grid;
+    gap: 10px;
+  }
+  .player .playChoices .preference {
+    background: #ffffff09;
+    border: 1px solid var(--line);
+    padding-inline: 12px;
+    min-height: 72px;
+  }
+  .player .preference > span {
+    min-width: 0;
+  }
+  .player .playChoices .streamStatus {
+    grid-column: 1/-1;
+    margin-top: 16px;
+  }
+  .player .playChoices:not(:has(.preference)) .rateGroup {
+    grid-column: 1/-1;
+  }
+  .player .options .pickList {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding-top: 4px;
+  }
+  .player .pickList > button {
+    border: 1px solid var(--line);
+    min-height: clamp(46px, 15vh, 64px);
+    font-size: 14px;
+  }
+  .player .pickList.paged > button {
+    min-height: clamp(52px, 17vh, 72px);
+    padding-block: 3px;
+  }
+  .player .pickList button[aria-pressed="true"] {
+    border-color: #ff91384d;
+  }
+  .player .options.subtitles:has(.captionSliders) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 24px;
+    grid-template-rows: auto auto 1fr 1fr auto;
+    align-items: center;
+    width: min(620px, 70vw);
+    padding-bottom: 12px;
+  }
+  .player .subtitles :is(h3, [role="alert"]),
+  .player .subtitles > label:not(.adjust) {
+    grid-column: 1/-1;
+  }
+  .player .subtitles .captionSliders {
+    grid-column: 2;
+    grid-row: 3/6;
+    display: grid;
+    align-content: space-around;
+    align-self: stretch;
+    border-left: 1px solid var(--line);
+    padding-left: 20px;
+  }
+  .player .subtitles .captionSliders label.adjust {
+    display: block;
+    min-width: 0;
+    margin: 0;
+  }
+  .player .subtitles .captionSliders label.adjust input[type="range"] {
+    margin: 16px 0 8px;
+  }
+  .player .subtitles .palette {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .player .subtitles .palette div {
+    gap: 4px;
+  }
+  .player .subtitles .timing {
+    gap: 4px;
+  }
+  .player .subtitles .timing button {
+    width: 42px;
+  }
+  .player .subtitles .timing button:nth-child(2) {
+    width: 66px;
+  }
+  .player .subtitles .resetLook {
+    margin: 6px 0 0;
+    background: #ffffff0b;
+    height: 42px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 550;
+  }
+  .player .subtitles select {
+    width: 70%;
+    max-width: 70%;
+  }
+  .player .captions.previewing {
+    inset: auto min(76vw, calc(634px + 5vw)) 12% 4%;
+    overflow-wrap: anywhere;
+  }
+}
+@media (orientation: landscape) and (max-width: 699px) {
+  .player .options.subtitles:has(.captionSliders) {
+    width: 76vw;
+    column-gap: 12px;
+    padding-inline: 12px;
+  }
+  .player .subtitles .captionSliders {
+    padding-left: 12px;
+  }
+  .player .captions.previewing {
+    right: 82%;
+    left: 2%;
+  }
+}
+
+@media (max-width: 359px) {
+  .details .actions {
+    column-gap: 6px;
+  }
+  .details .actions:has(.restartTitle) > .primary {
+    flex-basis: calc(100% - 52px);
+  }
+  .details .watchControl .secondary {
+    padding-inline: 4px;
+    gap: 4px;
+  }
+  .details .watchControl .secondary svg {
+    display: none;
+  }
+}

@@ -1,0 +1,150 @@
+.picture .round.saveVideo {
+  top: auto;
+  bottom: 10px;
+}
+.picture .round.saveVideo.on {
+  opacity: 1;
+  color: var(--accent);
+}
+.seasonDownload {
+  margin-left: auto;
+  font-size: 13px;
+}
+.settings .storage {
+  grid-column: 1/-1;
+}
+.storage > div,
+.downloads article,
+.downloads h1,
+.downloads b {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.storage > div > div,
+.downloads article > div {
+  flex: 1;
+  min-width: 0;
+}
+.storage p {
+  overflow-wrap: anywhere;
+  user-select: text;
+  margin: 6px 0;
+}
+.downloads h1 {
+  font-size: 34px;
+  margin: 0 0 24px;
+}
+.downloads small {
+  font-size: 16px;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+.downloads article {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  margin-bottom: 12px;
+  padding: 14px 20px 14px 14px;
+}
+.downloads b {
+  font-size: 16px;
+  gap: 6px;
+}
+.downloads b svg,
+.downloads article > svg {
+  color: var(--accent);
+}
+.downloads article > svg {
+  margin: 12px;
+}
+.downloads p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.downloads progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 8px;
+  appearance: none;
+}
+.downloads progress::-webkit-progress-bar {
+  background: #ffffff20;
+}
+.downloads progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.downloads .localPlay {
+  background: #282a30;
+  position: relative;
+  width: clamp(112px, 12vw, 168px);
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.localPlay img,
+.localPlay progress {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.localPlay img {
+  opacity: 0.68;
+}
+.localPlay svg {
+  position: relative;
+  background: #141519b5;
+  padding: 11px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  transition: background 0.15s;
+}
+.localPlay:hover svg {
+  background: var(--accent);
+  color: #161616;
+}
+.localPlay progress {
+  height: 4px;
+  margin: 0;
+  top: auto;
+}
+.downloads .empty > svg {
+  width: 44px;
+  height: 44px;
+  color: var(--accent);
+}
+
+.videoMenu {
+  inset: auto;
+  margin: 0;
+  border: 1px solid #ffffff24;
+  background: #222428;
+  padding: 5px;
+  border-radius: 14px;
+  box-shadow: 0 12px 40px #0008;
+  min-width: 208px;
+}
+.videoMenu button {
+  display: flex;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 9px;
+  font-weight: 550;
+}
+.videoMenu button:hover,
+.videoMenu button:focus-visible {
+  background: #ffffff0d;
+  color: var(--accent);
+}
+.videoMenu svg {
+  width: 17px;
+  height: 17px;
+}

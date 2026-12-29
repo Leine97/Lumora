@@ -1,0 +1,321 @@
+import { tr } from "./i18n";
+import { compact } from "./android";
+import { useState } from "react";
+import {
+  ChevronRight,
+  ChevronLeft,
+  Check,
+  X,
+  Gauge,
+  MonitorPlay,
+  AudioLines,
+  RotateCcw,
+  Sun,
+  Contrast,
+  Blend,
+  Droplets,
+  Thermometer,
+} from "lucide-react";
+import { qualities } from "./PlayerTools";
+import { Track } from "./client";
+import { SkipSettings, useSegments } from "./Segments";
+
+const adjustments = [
+  { name: "Brightness", min: 40, max: 180, icon: Sun },
+  { name: "Gamma", min: 50, max: 220, icon: Blend },
+  { name: "Contrast", min: 40, max: 180, icon: Contrast },
+  { name: "Saturation", min: 0, max: 200, icon: Droplets },
+  { name: "Warmth", min: -50, max: 50, icon: Thermometer },
+] as const;
+type Parameter = (typeof adjustments)[number]["name"];
+type Picture = Record<Parameter, number>;
+const neutral: Picture = {
+  Brightness: 100,
+  Gamma: 100,
+  Contrast: 100,
+  Saturation: 100,
+  Warmth: 0,
+};
+export function readPicture(): Picture {
+  try {
+    return {
+      ...neutral,
+      Brightness: +(localStorage.brightness || 100),
+      ...JSON.parse(localStorage.picture || "{}"),
+    };
+  } catch {
+    return neutral;
+  }
+}
+export function pictureFilter(p: Picture) {
+  return (
+    [
+      p.Gamma !== 100 || p.Warmth !== 0 ? "url(#toneCurve)" : "",
+      p.Brightness !== 100 ? "brightness(" + p.Brightness + "%)" : "",
+      p.Contrast !== 100 ? "contrast(" + p.Contrast + "%)" : "",
+      p.Saturation !== 100 ? "saturate(" + p.Saturation + "%)" : "",
+    ]
+      .filter(Boolean)
+      .join(" ") || undefined
+  );
+}
+export function ToneCurve({ picture: p }: { picture: Picture }) {
+  const exponent = 100 / p.Gamma;
+  return (
+    <svg className="toneDefs" aria-hidden="true">
+      <defs>
+        <filter
+          id="toneCurve"
+          x="0%"
+          y="0%"
+          width="100%"
+          height="100%"
+          colorInterpolationFilters="sRGB"
+        >
+          <feComponentTransfer>
+            <feFuncR
+              type="gamma"
+              amplitude={1 + p.Warmth / 250}
+              exponent={exponent}
+              offset="0"
+            />
+            <feFuncG
+              type="gamma"
+              amplitude="1"
+              exponent={exponent}
+              offset="0"
+            />
+            <feFuncB
+              type="gamma"
+              amplitude={1 - p.Warmth / 250}
+              exponent={exponent}
+              offset="0"
+            />
+          </feComponentTransfer>
+        </filter>
+      </defs>
+    </svg>
+  );
+}
+
+type Props = {
+  close: () => void;
+  method: string;
+  speed: number;
+  rate: (n: number) => void;
+  quality: number;
+  setQuality: (n: number) => void;
+  demo?: boolean;
+  audio?: number;
+  audios: Track[];
+  setAudio: (n: number) => void;
+  picture: Picture;
+  setPicture: (v: Picture) => void;
+  segments: ReturnType<typeof useSegments>;
+};
+const tabs = ["Playback", "Picture", "Skipping"] as const;
+export function PlaybackMenu(p: Props) {
+  const [tab, go] = useState<(typeof tabs)[number]>("Playback");
+  const [detail, choose] = useState<"Quality" | "Audio" | null>(null);
+  const tracks = p.audios.map((t) => ({
+    value: t.Index,
+    label: t.DisplayTitle || t.Language || t.Codec || "Track " + t.Index,
+  }));
+  const q = qualities.find((q) => q.value === p.quality);
+  const current = p.audio ?? tracks[0]?.value;
+  const track = tracks.find((t) => t.value === current);
+  const [page, setPage] = useState(0);
+  const options = detail === "Quality" ? qualities : tracks;
+  const audioPageSize = compact() ? 6 : Math.max(tracks.length, 1);
+  const perPage = detail === "Audio" ? audioPageSize : qualities.length;
+  const pages = Math.ceil(options.length / perPage);
+  const start = Math.min(page, Math.max(0, pages - 1)) * perPage;
+  function adjust(v: Picture) {
+    localStorage.picture = JSON.stringify(v);
+    p.setPicture(v);
+  }
+  return (
+    <section
+      className="options playback"
+      aria-label={tr("Playback settings")}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && detail) {
+          e.stopPropagation();
+          choose(null);
+        }
+      }}
+    >
+      <div className="menuHead">
+        {detail ? (
+          <button className="returnToMenu" onClick={() => choose(null)}>
+            <ChevronLeft />
+            {detail && tr(detail)}
+          </button>
+        ) : (
+          <div className="menuTabs">
+            {tabs.map((t) => (
+              <button key={t} aria-pressed={tab === t} onClick={() => go(t)}>
+                {tr(t)}
+              </button>
+            ))}
+          </div>
+        )}
+        <button title={tr("Close options")} onClick={p.close}>
+          <X />
+        </button>
+      </div>
+      {detail ? (
+        <div className={"pickList" + (pages > 1 ? " paged" : "")}>
+          {options.slice(start, start + perPage).map((opt) => (
+            <button
+              key={opt.value}
+              aria-pressed={
+                opt.value === (detail === "Quality" ? p.quality : current)
+              }
+              onClick={() => {
+                if (detail === "Quality") p.setQuality(opt.value);
+                else if (opt.value !== current) p.setAudio(opt.value);
+                choose(null);
+              }}
+            >
+              <span>{detail === "Quality" ? tr(opt.label) : opt.label}</span>
+              <Check />
+            </button>
+          ))}
+          {pages > 1 && (
+            <div className="pageTracks">
+              <button
+                disabled={!start}
+                aria-label={tr("Previous tracks")}
+                onClick={() => setPage(page - 1)}
+              >
+                <ChevronLeft />
+              </button>
+              {1 + start / perPage} / {pages}
+              <button
+                disabled={start + perPage >= options.length}
+                aria-label={tr("Next tracks")}
+                onClick={() => setPage(page + 1)}
+              >
+                <ChevronRight />
+              </button>
+            </div>
+          )}
+        </div>
+      ) : tab === "Playback" ? (
+        <div className="playChoices">
+          <div className="rateGroup">
+            <div className="speedHead">
+              <Gauge />
+              {tr("Playback speed")}
+              <span>{p.speed}×</span>
+            </div>
+            <div
+              role="group"
+              aria-label={tr("Playback speed")}
+              className="choices speeds"
+            >
+              {[0.5, 0.75, 1, 1.1, 1.25, 1.5, 1.75, 2].map((n) => (
+                <button
+                  key={n}
+                  aria-pressed={n === p.speed}
+                  onClick={() => p.rate(n)}
+                >
+                  {n}×
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="streamChoices">
+            {!p.demo && (
+              <button
+                className="preference"
+                onClick={() => {
+                  setPage(0);
+                  choose("Quality");
+                }}
+              >
+                <MonitorPlay />
+                <span>
+                  {tr("Quality")}
+                  <small>
+                    {p.quality === 0 ? tr("Automatic") : tr(q?.label ?? "")}
+                  </small>
+                </span>
+                <ChevronRight />
+              </button>
+            )}
+            {track && (
+              <button
+                className="preference"
+                onClick={() => {
+                  setPage(
+                    Math.floor(
+                      Math.max(
+                        0,
+                        tracks.findIndex((t) => t.value === current),
+                      ) / audioPageSize,
+                    ),
+                  );
+                  choose("Audio");
+                }}
+              >
+                <AudioLines />
+                <span>
+                  {tr("Audio")}
+                  <small>{track.label}</small>
+                </span>
+                <ChevronRight />
+              </button>
+            )}
+          </div>
+          <div className="streamStatus">
+            <i />
+            {tr(p.method)}
+          </div>
+        </div>
+      ) : tab === "Picture" ? (
+        <div className="pictureTools">
+          {adjustments.map(({ name, min, max, icon: Icon }) => {
+            const value = p.picture[name];
+            return (
+              <label key={name}>
+                <Icon />
+                <span>{tr(name)}</span>
+                <input
+                  aria-label={tr(name)}
+                  type="range"
+                  min={min}
+                  max={max}
+                  value={value}
+                  onChange={(e) =>
+                    adjust({ ...p.picture, [name]: +e.target.value })
+                  }
+                  style={{
+                    background:
+                      "linear-gradient(to right,var(--accent) " +
+                      (100 * (value - min)) / (max - min) +
+                      "%,#ffffff24 0)",
+                  }}
+                />
+                <output>
+                  {name === "Gamma"
+                    ? (value / 100).toFixed(2)
+                    : name === "Warmth"
+                      ? value
+                      : value + "%"}
+                </output>
+              </label>
+            );
+          })}
+          <button className="resetPicture" onClick={() => adjust(neutral)}>
+            <RotateCcw />
+            {tr("Reset picture")}
+          </button>
+        </div>
+      ) : (
+        <SkipSettings {...p.segments} />
+      )}
+    </section>
+  );
+}
