@@ -1,0 +1,629 @@
+mod downloads;
+#[cfg(target_os = "android")]
+mod phone;
+mod updates;
+#[cfg(windows)]
+mod vault;
+use axum::{
+    Router,
+    body::Body,
+    extract::State,
+    http::{HeaderMap, StatusCode, Uri},
+    response::{IntoResponse, Response},
+    routing::get,
+};
+#[cfg(target_os = "android")]
+use phone as vault;
+use reqwest::{Client, Method, Url};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{path::PathBuf, sync::Arc, time::Duration};
+use tauri::Manager;
+use tokio::sync::RwLock;
+use uuid::Uuid;
+type Result<T> = std::result::Result<T, String>;
+#[derive(Clone, Serialize, Deserialize)]
+struct Login {
+    server: String,
+    user: String,
+    name: String,
+    token: String,
+    device: String,
+    #[serde(skip)]
+    secret: String,
+}
+struct Backend {
+    fixture: bool,
+    job: downloads::Job,
+    http: Client,
+    login: RwLock<Option<Login>>,
+    file: PathBuf,
+    port: u16,
+}
+type Shared = Arc<Backend>;
+fn base(value: &str) -> Result<String> {
+    let mut url = Url::parse(value.trim())
+        .map_err(|_| "Enter the full Jellyfin URL, including http:// or https://.")?;
+    if !matches!(url.scheme(), "http" | "https")
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return Err("Use a server address without credentials or query parameters.".into());
+    }
+    let path = url
+        .path()
+        .trim_end_matches('/')
+        .trim_end_matches("/web")
+        .trim_end_matches('/')
+        .to_owned();
+    url.set_path(&path);
+    Ok(url.as_str().trim_end_matches('/').into())
+}
+impl Login {
+    fn auth(&self) -> String {
+        let mut s = format!(
+            "MediaBrowser Client=\"Lumora\", Device=\"{}\", DeviceId=\"{}\", Version=\"{}\"",
+            if cfg!(target_os = "android") {
+                "Android"
+            } else {
+                "Windows"
+            },
+            self.device,
+            env!("CARGO_PKG_VERSION")
+        );
+        if !self.token.is_empty() {
+            s.push_str(&format!(", Token=\"{}\"", self.token))
+        }
+        s
+    }
+    fn info(&self, port: u16) -> Value {
+        json!({"server":self.server,"user":self.user,"name":self.name,"device":self.device,"media":format!("http://127.0.0.1:{port}/{}",self.secret)})
+    }
+}
+fn error(e: reqwest::Error) -> String {
+    if e.is_timeout() {
+        "Jellyfin took too long to respond."
+    } else {
+        "Could not connect to Jellyfin. Check your address and connection."
+    }
+    .into()
+}
+fn valid(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+fn admin_route(path: &str, method: &Method) -> bool {
+    let v = path.trim_start_matches('/').split('/').collect::<Vec<_>>();
+    match v.as_slice() {
+        ["Library", "VirtualFolders"] => method == Method::GET || method == Method::POST,
+        ["Library", "Refresh"] | ["Library", "VirtualFolders", "Name" | "Paths"] => {
+            method == Method::POST
+        }
+        ["Items", id, "Refresh"] => valid(id) && method == Method::POST,
+        ["Sessions", id, "Playing", "Pause" | "Unpause"] => valid(id) && method == Method::POST,
+        ["Sessions"] | ["Users"] | ["ScheduledTasks"] => method == Method::GET,
+        ["Users", "New"] => method == Method::POST,
+        ["Users", id] if *id != "Me" => uuid::Uuid::parse_str(id).is_ok() && method == Method::GET,
+        ["Users", id, "Policy"] => uuid::Uuid::parse_str(id).is_ok() && method == Method::POST,
+        ["ScheduledTasks", "Running", id] => {
+            valid(id) && (method == Method::POST || method == Method::DELETE)
+        }
+        _ => false,
+    }
+}
+fn allowed(path: &str, method: &Method) -> bool {
+    let v = path.trim_start_matches('/').split('/').collect::<Vec<_>>();
+    match v.as_slice() {
+        [
+            "JellyfinEnhanced",
+            "continue-watching" | "next-up",
+            "hide",
+            id,
+        ] => valid(id) && method == Method::POST,
+        ["Playlists"] => method == Method::POST,
+        ["Playlists", id, "Items"] => {
+            valid(id) && (method == Method::GET || method == Method::POST)
+        }
+        ["Artists"]
+        | ["UserViews"]
+        | ["MediaBarEnhanced", "Config"]
+        | ["Items"]
+        | ["Users", "Me"]
+        | ["UserItems", "Resume"]
+        | ["Items", "Latest"]
+        | ["Shows", "NextUp"]
+        | ["Genres"] => method == Method::GET,
+        ["MediaSegments", id]
+        | ["Items", id]
+        | ["Items", id, "Similar" | "Ancestors"]
+        | ["Shows", id, "Seasons" | "Episodes"] => valid(id) && method == Method::GET,
+        ["Items", id, "PlaybackInfo"] => valid(id) && method == Method::POST,
+        ["UserFavoriteItems" | "UserPlayedItems", id] => {
+            valid(id) && (method == Method::POST || method == Method::DELETE)
+        }
+        ["Sessions", "Playing"] | ["Sessions", "Playing", "Progress" | "Stopped"] => {
+            method == Method::POST
+        }
+        ["Videos", "ActiveEncodings"] => method == Method::DELETE,
+        _ => false,
+    }
+}
+#[tauri::command]
+async fn connect(
+    state: tauri::State<'_, Shared>,
+    server: String,
+    name: String,
+    password: String,
+    remember: bool,
+) -> Result<Value> {
+    let mut l = Login {
+        server: base(&server)?,
+        name: name.trim().to_owned(),
+        secret: Uuid::new_v4().simple().to_string(),
+        device: Uuid::new_v4().simple().to_string(),
+        user: String::new(),
+        token: String::new(),
+    };
+    let r = state
+        .http
+        .post(format!("{}/Users/AuthenticateByName", l.server))
+        .header("Authorization", l.auth())
+        .json(&json!({"Username":l.name,"Pw":password}))
+        .timeout(Duration::from_secs(18))
+        .send()
+        .await
+        .map_err(error)?;
+    if !r.status().is_success() {
+        return Err(match r.status().as_u16() {
+            401 | 403 => "Jellyfin rejected your sign-in. Check your username and password.",
+            301..=399 => "Use the final server address after redirects.",
+            _ => "This address did not accept a Jellyfin sign-in.",
+        }
+        .into());
+    }
+    let data: Value = r.json().await.map_err(|_| "Invalid sign-in response.")?;
+    l.user = data["User"]["Id"]
+        .as_str()
+        .filter(|v| valid(v))
+        .ok_or("Missing user ID")?
+        .to_owned();
+    l.token = data["AccessToken"]
+        .as_str()
+        .filter(|v| valid(v))
+        .ok_or("Missing session token")?
+        .to_owned();
+    if remember {
+        vault::save(&state.file, &l)?
+    } else if state.file.exists() {
+        std::fs::remove_file(&state.file).map_err(|_| "Could not clear previous sign-in")?
+    }
+    let info = l.info(state.port);
+    *state.login.write().await = Some(l);
+    Ok(info)
+}
+#[tauri::command]
+async fn restore(state: tauri::State<'_, Shared>) -> Result<Value> {
+    if !state.file.exists() {
+        return Ok(Value::Null);
+    }
+    let mut l = vault::load(&state.file).map_err(|_| "Please sign in again.")?;
+    l.secret = Uuid::new_v4().simple().to_string();
+    let info = l.info(state.port);
+    *state.login.write().await = Some(l);
+    Ok(info)
+}
+#[tauri::command]
+async fn logout(state: tauri::State<'_, Shared>) -> Result<()> {
+    if state.file.exists() {
+        std::fs::remove_file(&state.file).map_err(|_| "Could not clear saved sign-in")?
+    }
+    downloads::cancel(&state, None).await;
+    let previous = state.login.write().await.take();
+    if let Some(l) = previous {
+        let _ = state
+            .http
+            .post(format!("{}/Sessions/Logout", l.server))
+            .header("Authorization", l.auth())
+            .timeout(Duration::from_secs(3))
+            .send()
+            .await;
+    }
+    Ok(())
+}
+fn strip_token(s: &str, token: &str) -> String {
+    s.replace(token, "")
+}
+#[tauri::command]
+async fn api(
+    state: tauri::State<'_, Shared>,
+    device: String,
+    path: String,
+    method: String,
+    body: Value,
+) -> Result<Value> {
+    let l = state
+        .login
+        .read()
+        .await
+        .clone()
+        .filter(|l| l.device == device)
+        .ok_or("Signed out")?;
+    let m = Method::from_bytes(method.as_bytes()).map_err(|_| "Invalid request")?;
+    let endpoint = path.split('?').next().unwrap_or("");
+    let admin = admin_route(endpoint, &m);
+    if !path.starts_with('/') || (!allowed(endpoint, &m) && !admin) {
+        return Err("Unsupported request".into());
+    }
+    if admin {
+        let me = state
+            .http
+            .get(format!("{}/Users/Me", l.server))
+            .header("Authorization", l.auth())
+            .timeout(Duration::from_secs(8))
+            .send()
+            .await
+            .map_err(error)?
+            .error_for_status()
+            .map_err(|_| "Administrator access required.")?
+            .json::<Value>()
+            .await
+            .map_err(|_| "Could not verify administrator access.")?;
+        if me["Policy"]["IsAdministrator"] != true {
+            return Err("Administrator access required.".into());
+        }
+    }
+    let mut req = state
+        .http
+        .request(m, format!("{}{path}", l.server))
+        .header("Authorization", l.auth())
+        .timeout(Duration::from_secs(25));
+    if !body.is_null() {
+        req = req.json(&body)
+    }
+    let r = req.send().await.map_err(error)?;
+    if !r.status().is_success() {
+        return Err(match r.status().as_u16() {
+            404|405 if endpoint.starts_with("/JellyfinEnhanced/")=>"Row removal requires Jellyfin Enhanced with Continue Watching / Next Up removal enabled.".into(),
+            401 => "Session expired. Sign out and sign in again.".into(),
+            403 => "Your account does not have permission for this action.".into(),
+            n => format!("Jellyfin returned {n} for {endpoint}."),
+        });
+    }
+    let text = r.text().await.map_err(error)?;
+    if text.is_empty() {
+        return Ok(Value::Null);
+    }
+    let mut value: Value = serde_json::from_str(&strip_token(&text, &l.token))
+        .map_err(|_| "Unexpected response from Jellyfin.")?;
+    if endpoint == "/MediaBarEnhanced/Config" {
+        // Only expose data needed for Spotlight. Never load the plugin's scripts or trailer links.
+        value
+            .as_object_mut()
+            .ok_or("Missing plugin configuration")?
+            .retain(|key, _| {
+                matches!(
+                    key.to_ascii_lowercase().as_str(),
+                    "isenabled"
+                        | "enablecustommediaids"
+                        | "custommediaids"
+                        | "shuffleinterval"
+                        | "customplaylists"
+                        | "enableseasonalcontent"
+                        | "seasonalsections"
+                )
+            });
+    }
+    Ok(value)
+}
+fn media_path(path: &str) -> bool {
+    let p = path.trim_start_matches('/').to_ascii_lowercase();
+    let bits = p.split('/').collect::<Vec<_>>();
+    if !bits.iter().all(|b| {
+        !b.is_empty()
+            && *b != ".."
+            && *b != "."
+            && b.bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"-_.".contains(&c))
+    }) {
+        return false;
+    }
+    matches!(
+        bits.as_slice(),
+        ["userimage"] | ["audio", _, "stream" | "stream.mp3"]
+            | ["items", _, "images", _]
+            | ["items", _, "images", _, _]
+            | ["videos", _, _, ..]
+    )
+}
+fn local_url(l: &Login, source: &Url, part: &str) -> Option<String> {
+    let next = source.join(part).ok()?;
+    let root = Url::parse(&l.server).ok()?;
+    if next.origin() != root.origin() {
+        return None;
+    }
+    let path = next
+        .path()
+        .strip_prefix(root.path().trim_end_matches('/'))
+        .unwrap_or(next.path());
+    if !media_path(path) {
+        return None;
+    }
+    let q = next
+        .query_pairs()
+        .filter(|(k, _)| {
+            !k.eq_ignore_ascii_case("api_key") && !k.eq_ignore_ascii_case("access_token")
+        })
+        .map(|(k, v)| (k.into_owned(), v.into_owned()))
+        .collect::<Vec<_>>();
+    let mut clean = next.clone();
+    clean.set_query(None);
+    clean.query_pairs_mut().extend_pairs(q);
+    let q = clean.query().unwrap_or("");
+    Some(format!(
+        "/{}{}{}",
+        l.secret,
+        path,
+        if q.is_empty() {
+            String::new()
+        } else {
+            format!("?{q}")
+        }
+    ))
+}
+fn playlist(l: &Login, source: &Url, text: &str) -> String {
+    text.lines()
+        .map(|line| {
+            if line.starts_with('#') {
+                if let Some((a, b)) = line.split_once("URI=\"") {
+                    if let Some((url, c)) = b.split_once('"') {
+                        return format!(
+                            "{a}URI=\"{}\"{c}",
+                            local_url(l, source, url).unwrap_or_default()
+                        );
+                    }
+                }
+                return line.to_owned();
+            }
+            if line.trim().is_empty() {
+                return String::new();
+            }
+            local_url(l, source, line).unwrap_or_default()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+        + "\n"
+}
+async fn stream(State(state): State<Shared>, uri: Uri, headers: HeaderMap) -> Response {
+    let Some(l) = state.login.read().await.clone() else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let Some(path) = uri.path().strip_prefix(&format!("/{}/", l.secret)) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    if let Some(local) = path.strip_prefix("offline/") {
+        return downloads::local(&state, &l, local, headers)
+            .await
+            .unwrap_or_else(|| StatusCode::NOT_FOUND.into_response());
+    }
+    if !media_path(path) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let Ok(mut url) = Url::parse(&format!("{}/{path}", l.server)) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    url.set_query(uri.query());
+    let mut req = state
+        .http
+        .get(url.clone())
+        .header("Authorization", l.auth());
+    if let Some(range) = headers.get("range") {
+        req = req.header("range", range)
+    }
+    let Ok(r) = req.send().await else {
+        return StatusCode::BAD_GATEWAY.into_response();
+    };
+    let mut out = Response::builder()
+        .status(r.status())
+        .header("access-control-allow-origin", "*")
+        .header("cache-control", "private, no-store")
+        .header("content-security-policy", "default-src 'none'")
+        .header("x-content-type-options", "nosniff");
+    if path.to_lowercase().ends_with(".m3u8") && r.status().is_success() {
+        let Ok(data) = r.text().await else {
+            return StatusCode::BAD_GATEWAY.into_response();
+        };
+        return out
+            .header("content-type", "application/vnd.apple.mpegurl")
+            .body(Body::from(playlist(
+                &l,
+                &url,
+                &strip_token(&data, &l.token),
+            )))
+            .unwrap();
+    }
+    for k in [
+        "content-type",
+        "content-length",
+        "content-range",
+        "accept-ranges",
+    ] {
+        if let Some(v) = r.headers().get(k) {
+            out = out.header(k, v)
+        }
+    }
+    out.body(Body::from_stream(r.bytes_stream())).unwrap()
+}
+#[tauri::command]
+async fn open_project(source: bool) -> Result<()> {
+    let url = if source {
+        "https://github.com/Leine97/Lumora/tree/main"
+    } else {
+        "https://github.com/Leine97/Lumora"
+    };
+    #[cfg(target_os = "android")]
+    phone::call("browse", json!({"url":url}))?;
+    #[cfg(windows)]
+    std::process::Command::new("explorer.exe")
+        .arg(url)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+#[tauri::command]
+async fn phone_screen(full: bool, awake: bool) -> Result<()> {
+    #[cfg(target_os = "android")]
+    phone::call("screen", json!({"full":full,"awake":awake}))?;
+    #[cfg(windows)]
+    let _ = (full, awake);
+    Ok(())
+}
+#[tauri::command]
+async fn phone_audio(state: tauri::State<'_, Shared>, payload: Value) -> Result<Value> {
+    #[cfg(target_os = "android")]
+    {
+        if matches!(payload["action"].as_str(), Some("load" | "play")) {
+            let url = payload
+                .get("url")
+                .and_then(Value::as_str)
+                .ok_or("Invalid media")?;
+            let lock = state.login.read().await;
+            let login = lock.as_ref().ok_or("Not signed in")?;
+            let base = format!("http://127.0.0.1:{}/{}/", state.port, login.secret);
+            if !url.starts_with(&format!("{base}Audio/"))
+                || payload["cover"]
+                    .as_str()
+                    .is_some_and(|s| !s.is_empty() && !s.starts_with(&format!("{base}Items/")))
+            {
+                return Err("Invalid media".into());
+            }
+        }
+        phone::call("audio", payload)
+    }
+    #[cfg(windows)]
+    {
+        let _ = (state, payload);
+        Err("Android only".into())
+    }
+}
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    run_with_dir(None)
+}
+pub fn run_with_dir(dir: Option<PathBuf>) {
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(phone::plugin());
+    builder
+        .invoke_handler(tauri::generate_handler![
+            phone_screen,
+            phone_audio,
+            connect,
+            restore,
+            logout,
+            api,
+            updates::check_update,
+            updates::download_update,
+            updates::install_update,
+            open_project,
+            downloads::download,
+            downloads::downloads,
+            downloads::cancel_download,
+            downloads::remove_download
+        ])
+        .setup(move |app| {
+            let fixture = dir.is_some();
+            let dir = dir.unwrap_or(app.path().app_local_data_dir()?);
+            std::fs::create_dir_all(&dir)?;
+            let socket = std::net::TcpListener::bind("127.0.0.1:0")?;
+            socket.set_nonblocking(true)?;
+            let state = Arc::new(Backend {
+                fixture,
+                job: Default::default(),
+                http: Client::builder()
+                    .redirect(reqwest::redirect::Policy::none())
+                    .connect_timeout(Duration::from_secs(10))
+                    .read_timeout(Duration::from_secs(45))
+                    .build()?,
+                port: socket.local_addr()?.port(),
+                login: RwLock::new(None),
+                file: dir.join("session.bin"),
+            });
+            app.manage(state.clone());
+            tauri::async_runtime::spawn(async move {
+                let router = Router::new().fallback(get(stream)).with_state(state);
+                if let Ok(listener) = tokio::net::TcpListener::from_std(socket) {
+                    let _ = axum::serve(listener, router).await;
+                }
+            });
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("Could not start Lumora")
+}
+
+#[test]
+fn routes_and_subfolders() {
+    assert_eq!(
+        base("https://example.org/jellyfin/web/").unwrap(),
+        "https://example.org/jellyfin"
+    );
+    assert!(base("file:///C:/test").is_err());
+    assert!(allowed("/Items/abc/Ancestors", &Method::GET));
+    assert!(allowed("/MediaSegments/abc", &Method::GET));
+    assert!(!allowed("/MediaSegments/abc", &Method::DELETE));
+    assert!(!allowed("/Items/123", &Method::DELETE));
+    for path in ["/Sessions", "/Users", "/Users/941bb0622364419fb00653e9a716caa4"] {
+        assert!(admin_route(path, &Method::GET));
+        assert!(!allowed(path, &Method::GET));
+        assert!(!admin_route(path, &Method::DELETE));
+    }
+    for command in ["Pause", "Unpause"] {
+        let path = format!("/Sessions/abc/Playing/{command}");
+        assert!(admin_route(&path, &Method::POST));
+        assert!(!allowed(&path, &Method::POST));
+        assert!(!admin_route(&path, &Method::GET));
+    }
+    assert!(!admin_route("/Sessions/abc/Playing/Stop", &Method::POST));
+    assert!(!admin_route("/Sessions/../Playing/Pause", &Method::POST));
+    assert!(admin_route("/Users/New", &Method::POST));
+    assert!(admin_route("/Users/941bb0622364419fb00653e9a716caa4/Policy", &Method::POST));
+    assert!(!admin_route("/Users/Me/Policy", &Method::POST));
+    assert!(admin_route("/Items/abc/Refresh", &Method::POST));
+    assert!(!allowed("/Items/abc/Refresh", &Method::POST));
+    assert!(!admin_route("/Library/VirtualFolders", &Method::DELETE));
+    for row in ["continue-watching", "next-up"] {
+        let path = format!("/JellyfinEnhanced/{row}/hide/abc");
+        assert!(allowed(&path, &Method::POST));
+        assert!(!allowed(&path, &Method::DELETE));
+    }
+    assert!(!allowed("/JellyfinEnhanced/global/hide/abc", &Method::POST));
+    assert!(!media_path("Videos/../Users"));
+    assert!(media_path("UserImage"));
+    assert!(!media_path("UserImage/extra"));
+    assert!(!media_path("Users"));
+    assert!(media_path("Audio/track/stream"));
+    assert!(media_path("audio/track/stream.mp3"));
+    assert!(!media_path("Audio/track/delete"));
+    assert!(allowed("/Playlists/abc/Items", &Method::POST));
+    assert!(!allowed("/Playlists/abc/Items", &Method::DELETE));
+    assert!(allowed("/Artists", &Method::GET));
+    let l = Login {
+        server: "https://example.org/jellyfin".into(),
+        user: "fake".into(),
+        token: "fake".into(),
+        name: "mock".into(),
+        device: "id".into(),
+        secret: "session".into(),
+    };
+    let source = Url::parse("https://example.org/jellyfin/videos/1/master.m3u8").unwrap();
+    assert_eq!(
+        local_url(&l, &source, "main.m3u8?DeviceId=123&api_key=fake").unwrap(),
+        "/session/videos/1/main.m3u8?DeviceId=123"
+    );
+    assert!(local_url(&l, &source, "https://other.invalid/videos/2/master.m3u8").is_none());
+}

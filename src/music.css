@@ -1,0 +1,378 @@
+.withMusic {
+  --player-height: 68px;
+  padding-bottom: var(--player-height);
+}
+.withMusic .toast {
+  bottom: 86px;
+}
+.app:not(.withMusic) .musicBar {
+  display: none;
+}
+.musicBar {
+  position: fixed;
+  inset: auto 0 0;
+  height: var(--player-height);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(310px, 38%) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  background: #191a1e;
+  border-top: 1px solid var(--line);
+  padding: 0 22px;
+  z-index: 5;
+}
+.musicBar > div,
+.songMain,
+.songRow,
+.musicTabs,
+.albumHead,
+.albumHead > div > div,
+.musicQueue > div,
+.playlistDialog form,
+.musicActions {
+  display: flex;
+  align-items: center;
+}
+.musicBar .icon,
+.songRow .icon {
+  width: 34px;
+  height: 34px;
+}
+.musicBar .icon[aria-pressed="true"],
+.music .icon.on,
+.musicBar .icon.on,
+.currentSong .songMain b,
+.currentSong .songMain > span:first-child {
+  color: var(--accent);
+}
+.musicBar .transport {
+  justify-content: center;
+  gap: 5px;
+}
+.musicTools {
+  justify-content: flex-end;
+  gap: 2px;
+}
+.musicTools input {
+  width: clamp(60px, 8vw, 110px);
+  height: 4px;
+  margin-right: 8px;
+}
+.musicBar .musicSeek {
+  appearance: none;
+  position: absolute;
+  inset: -6px 0 auto;
+  margin: 0;
+  width: 100%;
+  height: 14px;
+  background-size: 100% 4px;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.musicSeek::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.musicSeek:not(:hover):not(:focus-visible):not(:active)::-webkit-slider-thumb {
+  opacity: 0;
+}
+.musicToggle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: white;
+  color: #101114;
+  margin: 0 3px;
+}
+.musicToggle:hover {
+  color: #111;
+  background: var(--accent);
+}
+.musicBar time,
+.songRow time {
+  font-size: 12px;
+  min-width: 42px;
+  text-align: center;
+  color: #b1b5bc;
+  font-variant-numeric: tabular-nums;
+}
+.songInfo {
+  gap: 11px;
+  min-width: 0;
+}
+.songText,
+.songMain > span:last-child,
+.musicQueue button > span:last-child {
+  flex: 1;
+  min-width: 0;
+  display: block;
+  text-align: left;
+}
+.songText b,
+.songText p,
+.musicQueue b,
+.musicQueue p,
+.songRow b,
+.songRow p,
+.songAlbum,
+.musicRail b,
+.musicRail p,
+.albumGrid b,
+.albumGrid p {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.songText p,
+.musicQueue p,
+.songMain p,
+.albumGrid p,
+.musicRail p {
+  font-size: 12px;
+  margin-top: 3px;
+}
+.sleeve {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #513829, #292329);
+  flex: none;
+}
+.sleeve img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  min-height: 0;
+}
+.sleeve svg {
+  width: 38%;
+  height: 38%;
+  color: #eab088;
+}
+.portrait {
+  border-radius: 50%;
+}
+.musicBar .sleeve {
+  width: 46px;
+}
+.musicBar .art-toggle {
+  position: relative;
+  flex: none;
+  border-radius: 6px;
+  cursor: zoom-in;
+}
+.musicBar .art-toggle > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  background: #0008;
+  color: white;
+  border-radius: 6px;
+  padding: 29%;
+}
+.musicBar .art-toggle:hover > svg,
+.musicBar .art-toggle:focus-visible > svg {
+  opacity: 1;
+}
+.musicArt {
+  position: fixed;
+  inset: 0 0 var(--player-height);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  background: radial-gradient(ellipse at 50% 30%, #352922f5, #08090afc 78%);
+  backdrop-filter: blur(30px);
+  cursor: zoom-out;
+  text-align: center;
+}
+.musicArt > .icon {
+  position: absolute;
+  right: 22px;
+  top: 22px;
+  background: #ffffff10;
+}
+.musicArt .sleeve {
+  width: min(84vw, calc(100dvh - var(--player-height) - 142px));
+  filter: drop-shadow(0 16px 36px #0008);
+}
+.musicArt strong {
+  font-size: 22px;
+}
+.musicQueue {
+  position: fixed;
+  z-index: 4;
+  right: 16px;
+  bottom: calc(var(--player-height) + 12px);
+  max-height: calc(100dvh - 106px);
+  width: 360px;
+  background: #1a1b20;
+  box-shadow: 0 14px 40px #0008;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 0 16px 16px;
+  overflow: auto;
+}
+.musicQueue h2 {
+  position: sticky;
+  top: 0;
+  background: #1a1b20;
+  padding: 10px 0;
+  margin: 0;
+}
+.musicQueue > div {
+  gap: 10px;
+}
+.musicQueue > div > button:first-child {
+  flex: 1;
+  justify-content: start;
+  padding: 7px 0;
+}
+.musicQueue .sleeve,
+.playlistDialog .sleeve,
+.songRow .sleeve {
+  width: 40px;
+  border-radius: 5px;
+}
+.musicTabs {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 26px;
+}
+.musicTabs button {
+  background: #ffffff0c;
+  border-radius: 22px;
+  padding: 10px 16px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.musicTabs button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #161310;
+}
+.music h2 .showMusic {
+  font-size: 12px;
+  color: var(--muted);
+}
+.albumGrid,
+.musicRail {
+  display: grid;
+  gap: 20px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+}
+.musicRail {
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(138px, 17cqw, 208px);
+  grid-template-columns: none;
+  overflow: auto;
+  padding: 3px 3px 12px;
+}
+.albumGrid button,
+.musicRail button {
+  display: block;
+  text-align: left;
+}
+.albumGrid b,
+.musicRail b {
+  margin-top: 11px;
+}
+.albumGrid button:hover .sleeve,
+.musicRail button:hover .sleeve {
+  filter: brightness(1.13);
+}
+.albumHead {
+  gap: 24px;
+  padding: 24px;
+  background: linear-gradient(120deg, #39291e, #1b1c20);
+  border-radius: 18px;
+  margin-bottom: 16px;
+}
+.albumHead > .sleeve {
+  width: clamp(132px, 23cqw, 224px);
+  box-shadow: 0 10px 26px #0005;
+}
+.albumHead h1 {
+  margin: 10px 0;
+  font-size: clamp(24px, 4cqw, 48px);
+  overflow-wrap: anywhere;
+}
+.albumHead > div {
+  min-width: 0;
+}
+.albumHead small {
+  color: var(--accent);
+}
+.albumHead > div > div,
+.musicActions {
+  gap: 9px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+.musicActions {
+  margin: 0 0 16px;
+}
+.songRow {
+  border-radius: 10px;
+  padding: 0 10px;
+  gap: 6px;
+}
+.songRow:hover,
+.currentSong {
+  background: #ffffff09;
+}
+.songMain {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 13px;
+  padding: 9px 0;
+  text-align: left;
+}
+.songMain > span:first-child {
+  width: 26px;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+.songAlbum {
+  color: var(--muted);
+  width: 24%;
+  font-size: 13px;
+  text-align: left;
+}
+.songRow .icon svg {
+  width: 17px;
+}
+.songRow time {
+  margin-left: 10px;
+}
+.moreMusic {
+  margin-top: 24px;
+}
+@container (max-width:720px) {
+  .songAlbum {
+    display: none;
+  }
+  .musicTabs button {
+    padding: 9px 12px;
+  }
+}
+@media (max-width: 1050px) {
+  .musicBar {
+    padding: 0 10px;
+    gap: 4px;
+  }
+  .musicBar .transport {
+    gap: 1px;
+  }
+}

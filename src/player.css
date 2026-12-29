@@ -1,0 +1,548 @@
+.videoTransport {
+  display: contents;
+}
+.player .controls button {
+  border-radius: 50px;
+  min-width: 44px;
+}
+.controls button[aria-pressed="true"],
+.player .controls button:hover {
+  background: #ffffff20;
+  color: var(--accent);
+}
+.controls button[title="Next episode"] {
+  padding: 0 12px;
+}
+.player .options {
+  background: linear-gradient(145deg, #27272cee, #121316f2);
+  backdrop-filter: blur(30px);
+  box-shadow: 0 15px 50px #0008;
+  border: 1px solid #ffffff24;
+  border-radius: 22px;
+  width: 365px;
+  max-height: calc(100% - 150px);
+  padding: 19px 22px 22px;
+  overscroll-behavior: contain;
+}
+.player .options h3 {
+  margin: 0 0 12px;
+  font-size: 19px;
+  letter-spacing: -0.4px;
+}
+.options h3 button,
+.queueLine > button:not(.queueTitle) {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  flex: none;
+}
+.options button:hover {
+  background: #ffffff10;
+}
+.options label,
+.timing,
+.palette {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 550;
+  margin: 12px 0 0;
+  gap: 8px;
+}
+.options select {
+  padding: 9px 10px;
+  background: #ffffff0b;
+  max-width: 65%;
+  text-overflow: ellipsis;
+}
+.options option {
+  background: #242529;
+}
+.options label.adjust {
+  display: block;
+  margin: 18px 0 0;
+}
+.adjust span,
+.palette div,
+.timing div,
+.seasonLine,
+.queueLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.adjust output,
+.seasonLine span {
+  color: #c3c4ca;
+  font-variant-numeric: tabular-nums;
+}
+.options label.adjust input[type="range"] {
+  width: 100%;
+  margin: 12px 0 4px;
+  display: block;
+  padding: 0;
+  border: 0;
+  height: 5px;
+}
+.resetLook {
+  display: block;
+  font-size: 12px;
+  color: #ccc;
+  margin: 16px auto 0;
+  padding: 6px 12px;
+  border-radius: 20px;
+}
+.timing div {
+  background: #ffffff0b;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.timing button {
+  border-radius: 10px;
+  width: 36px;
+  height: 36px;
+}
+.timing button:nth-child(2) {
+  width: 80px;
+}
+.palette div {
+  gap: 9px;
+}
+.palette button,
+.options .palette input[type="color"] {
+  height: 24px;
+  width: 24px;
+  border-radius: 50%;
+  color: #191a1e;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.palette button[aria-pressed="true"] {
+  outline: 1px solid white;
+  outline-offset: 2px;
+}
+.palette svg {
+  width: 15px;
+  stroke-width: 3;
+}
+.palette input::-webkit-color-swatch-wrapper {
+  padding: 4px;
+}
+.palette input::-webkit-color-swatch {
+  border-radius: 5px;
+}
+.captions {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  text-align: center;
+  line-height: 1.35;
+  white-space: pre-line;
+  font-weight: 650;
+  pointer-events: none;
+  text-shadow:
+    0 1px 3px #000,
+    0 1px 6px #000;
+  overflow-wrap: anywhere;
+}
+.captions span {
+  padding: 0 0.24em;
+  border-radius: 0.16em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.captions.previewing {
+  right: 425px;
+  left: 3%;
+}
+.player .options.episodes {
+  width: min(650px, 74vw);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 12px;
+}
+.seasonLine {
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.queueList {
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0 -10px;
+  padding: 0 5px;
+}
+.queueEntry {
+  padding: 4px 8px;
+  border-radius: 14px;
+}
+.queueEntry.current {
+  background: #ff91381f;
+}
+.queueEntry:hover {
+  background: #ffffff0c;
+}
+.queueEntry.current .queueTitle,
+.queueTitle small {
+  color: var(--accent);
+}
+.queueLine button {
+  color: #bbb;
+}
+.queueLine .on {
+  color: var(--accent);
+}
+.queueLine .queueTitle {
+  flex: 1;
+  color: #fff;
+  gap: 12px;
+  height: 38px;
+  text-align: left;
+  justify-content: flex-start;
+  border-radius: 9px;
+  padding: 0 8px;
+}
+.queueTitle strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 550;
+  flex: 1;
+}
+.queueTitle span {
+  width: 19px;
+  text-align: center;
+  color: #bbb;
+}
+.queueTitle small {
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.queueInfo {
+  display: flex;
+  width: 100%;
+  padding: 6px 8px 10px;
+  justify-content: flex-start;
+  gap: 15px;
+  text-align: left;
+  font-size: 13px;
+  border-radius: 10px;
+}
+.queueInfo div:first-child {
+  width: 30%;
+  position: relative;
+  flex: none;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.queueInfo img {
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  display: block;
+}
+.queueInfo i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--accent);
+}
+.queueInfo p {
+  color: #d1d1d5;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 6px;
+  line-height: 1.45;
+}
+@media (max-width: 1080px) {
+  .controls {
+    gap: 6px;
+  }
+  .controls button span {
+    display: none;
+  }
+  .controls input {
+    width: 80px;
+  }
+  .player .options {
+    right: 24px;
+  }
+  .controls button[title="Next episode"] {
+    padding: 0;
+  }
+}
+@media (max-height: 680px) {
+  .player .options {
+    padding: 13px 18px;
+  }
+  .options label.adjust {
+    margin-top: 12px;
+  }
+  .options .resetLook {
+    margin-top: 9px;
+  }
+}
+
+.queueLine button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+  color: var(--accent);
+}
+.player .timeline input {
+  cursor: pointer;
+}
+.player .timeline {
+  position: relative;
+}
+.seekHint {
+  position: absolute;
+  bottom: 26px;
+  pointer-events: none;
+  background: #16171bf2;
+  padding: 6px 12px;
+  border-radius: 10px;
+  transform: translateX(-50%);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+}
+.top > div {
+  min-width: 0;
+}
+.top h3,
+.top span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.top,
+.bottom {
+  pointer-events: none !important;
+}
+.show .top button,
+.show .controls,
+.show .timeline {
+  pointer-events: auto;
+}
+.player .toneDefs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.player .options.playback {
+  width: 412px;
+  padding: 14px 18px 16px;
+  background: linear-gradient(140deg, #252529f5, #141519f5);
+}
+.menuHead,
+.menuTabs,
+.choices,
+.speedHead,
+.streamStatus,
+.skipping > div {
+  display: flex;
+  align-items: center;
+}
+.menuHead {
+  justify-content: space-between;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.menuHead button {
+  height: 34px;
+  border-radius: 10px;
+  font-weight: 600;
+  color: #c5c6cb;
+  padding: 0 12px;
+}
+.menuHead button[title] {
+  width: 34px;
+  padding: 0;
+}
+.menuHead .returnToMenu {
+  padding-left: 4px;
+  color: white;
+}
+.menuTabs button[aria-pressed="true"] {
+  color: var(--accent);
+  background: #ff91381c;
+}
+.speedHead,
+.preference {
+  gap: 12px;
+  font-weight: 550;
+  text-align: left;
+  width: 100%;
+}
+.speedHead {
+  padding: 7px 5px 12px;
+}
+.speedHead span {
+  margin-left: auto;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.choices {
+  background: #0004;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 3px;
+}
+.choices button {
+  font-size: 12px;
+  height: 31px;
+  flex: 1;
+  color: #d4d5da;
+  border-radius: 9px;
+  font-weight: 550;
+}
+.choices button[aria-pressed="true"] {
+  color: #241204;
+  background: var(--accent);
+  font-weight: 700;
+}
+.speeds {
+  margin-bottom: 12px;
+}
+.preference {
+  padding: 11px 6px;
+  border-radius: 11px;
+}
+.preference > span {
+  flex: 1;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.preference small {
+  display: block;
+  color: #b8bac2;
+  font-size: 13px;
+  font-weight: 440;
+  letter-spacing: 0;
+  margin-top: 3px;
+}
+.preference svg:last-child,
+.speedHead svg,
+.preference svg:first-child,
+.pictureTools svg {
+  color: #babdc6;
+}
+.streamStatus {
+  gap: 9px;
+  border-top: 1px solid var(--line);
+  margin: 7px 3px 0;
+  padding-top: 13px;
+  color: #b8bac2;
+  font-size: 12px;
+}
+.streamStatus i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.pickList button {
+  width: 100%;
+  padding: 12px;
+  text-align: left;
+  justify-content: space-between;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.pickList button[aria-pressed="true"] {
+  color: var(--accent);
+  background: #ff913811;
+}
+.pickList button[aria-pressed="false"] svg {
+  visibility: hidden;
+}
+.pictureTools label {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 20px 82px 1fr 44px;
+  gap: 10px;
+  height: 44px;
+}
+.pictureTools output {
+  text-align: right;
+  font-size: 12px;
+  color: #dbdce0;
+  font-variant-numeric: tabular-nums;
+}
+.options .pictureTools input[type="range"] {
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+}
+.pictureTools input::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px #201d1b;
+}
+.pictureTools input:hover::-webkit-slider-thumb {
+  box-shadow: 0 0 0 5px #ff913830;
+}
+.resetPicture {
+  width: 100%;
+  background: #ffffff09;
+  color: #ddd;
+  padding: 10px;
+  border-radius: 12px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.resetPicture svg {
+  width: 15px;
+  height: 15px;
+}
+.skipping > div {
+  justify-content: space-between;
+  padding: 5px 0;
+}
+.skipping .choices {
+  width: 61%;
+}
+.skipping p {
+  font-size: 12px;
+  padding-top: 12px;
+}
+.skipPrompt {
+  position: absolute;
+  bottom: max(80px, 12%);
+  right: max(64px, 7%);
+  background: #17171bee;
+  border: 1px solid #ffffff50;
+  box-shadow: 0 4px 20px #0005;
+  padding: 13px 20px;
+  border-radius: 30px;
+  font-weight: 650;
+  transition:
+    bottom 0.2s,
+    background 0.16s;
+  cursor: pointer;
+}
+.skipPrompt svg {
+  color: var(--accent);
+}
+.skipPrompt:hover,
+.skipPrompt:hover svg {
+  background: var(--accent);
+  color: #171717;
+}
+.show .skipPrompt {
+  bottom: max(144px, 12%);
+}

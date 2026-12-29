@@ -1,0 +1,235 @@
+.serverPage small {
+  color: var(--accent);
+  text-transform: uppercase;
+  margin: 12px 0;
+}
+.serverPage article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 12px;
+}
+.serverPage article > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.serverPage article b {
+  font-size: 16px;
+}
+.serverPage article p {
+  font-size: 13px;
+  margin-top: 5px;
+  user-select: text;
+}
+.adminActions,
+.adminDialog form > div {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.adminActions {
+  flex: none;
+}
+.adminActions .secondary {
+  height: 36px;
+  padding: 0 14px;
+}
+.adminDialog,
+.playlistDialog {
+  width: min(440px, 90vw);
+  border: 1px solid #ffffff24;
+  background: #1b1c20;
+  border-radius: 18px;
+  color: white;
+  padding: 24px;
+  box-shadow: 0 15px 44px #0007;
+}
+.adminDialog::backdrop,
+.playlistDialog::backdrop {
+  background: #0009;
+  backdrop-filter: blur(5px);
+}
+.adminDialog h2,
+.playlistDialog h2 {
+  margin: 0 0 14px;
+}
+.adminDialog p {
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.adminDialog label {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+.adminDialog form > div {
+  margin-top: 22px;
+}
+.adminDialog input,
+.adminDialog select,
+.playlistDialog input {
+  padding: 12px;
+  background: #27292d;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.playlistDialog form {
+  gap: 10px;
+  margin: 16px 0;
+}
+.playlistDialog input {
+  flex: 1;
+}
+.playlistDialog > button {
+  padding: 9px 0;
+  width: 100%;
+  justify-content: start;
+}
+@container (max-width:805px) {
+  .serverPage article {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .adminActions {
+    justify-content: start;
+  }
+}
+.serverPage h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 20px 0 14px;
+}
+.serverPage article.liveCard > div {
+  width: 100%;
+}
+.serverPage .userName,
+.liveCard small {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.serverPage .avatar {
+  font-size: 14px;
+  letter-spacing: normal;
+}
+.liveHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.liveHead small {
+  min-width: 0;
+  margin: 0;
+}
+.liveHead .remotePlay {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding: 0;
+  border-radius: 50%;
+}
+.liveCard progress {
+  display: block;
+}
+.liveCard progress {
+  width: 100%;
+  height: 8px;
+  margin: 12px 0 6px;
+}
+.liveCard span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.userEditor {
+  max-height: 90dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.userEditor input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+@media (max-width: 600px) {
+  .serverPage article {
+    flex-wrap: wrap;
+    padding: 16px;
+    gap: 10px;
+  }
+  .serverPage h2 {
+    font-size: 17px;
+    flex-wrap: wrap;
+  }
+  .serverPage .musicTabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
+  }
+  .serverPage .musicTabs button {
+    white-space: normal;
+    justify-content: center;
+    min-height: 44px;
+    font-size: 12px;
+    padding: 6px;
+  }
+  .serverPage .spacer {
+    display: none;
+  }
+}
+.adminDialog .permission {
+  display: flex;
+  align-items: center;
+  flex-direction: row;
+  gap: 12px;
+  min-height: 40px;
+  margin: 0;
+  cursor: pointer;
+}
+.adminDialog .permission input {
+  margin: 0;
+  padding: 0;
+}
+.userEditor fieldset {
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  border: none;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.userEditor legend {
+  color: var(--muted);
+  padding: 0 10px 0 0;
+}
+.adminDialog form {
+  width: 100%;
+}
+.adminDialog form .primary {
+  width: auto;
+  margin: 0;
+  height: 42px;
+  font-size: 13px;
+}
+.adminDialog form > div {
+  margin-top: 16px;
+}
+@media (max-width: 480px) {
+  .adminDialog {
+    padding: 16px;
+  }
+  .adminDialog form > div button {
+    flex: 1 1 auto;
+    padding: 0 10px;
+  }
+}
