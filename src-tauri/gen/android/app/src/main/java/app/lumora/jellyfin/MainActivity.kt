@@ -1,6 +1,7 @@
 package app.lumora.jellyfin
 
 import android.os.Bundle
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.content.pm.ActivityInfo
 import androidx.core.view.WindowCompat
@@ -16,6 +17,15 @@ class MainActivity : TauriActivity() {
     private val television = BuildConfig.TELEVISION
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // WebView can consume DPAD_CENTER on editors before the page receives
+        // a keydown. Give remote OK the same path as a physical Enter key.
+        if (television && event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
+            return super.dispatchKeyEvent(KeyEvent(
+                event.downTime, event.eventTime, event.action, KeyEvent.KEYCODE_ENTER,
+                event.repeatCount, event.metaState, event.deviceId, event.scanCode,
+                event.flags, InputDevice.SOURCE_KEYBOARD
+            ))
+        }
         if (television && event.keyCode == KeyEvent.KEYCODE_MENU) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0)
                 PlaybackService.view.get()?.evaluateJavascript(
@@ -87,6 +97,7 @@ class MainActivity : TauriActivity() {
         webView.settings.allowFileAccess=false
         webView.settings.allowContentAccess=false
         webView.settings.userAgentString += if (television) " LumoraAndroid LumoraTV" else " LumoraAndroid"
+        if (television) webView.requestFocus()
         val root=findViewById<android.view.View>(android.R.id.content)
         ViewCompat.setOnApplyWindowInsetsListener(root){v,win->
             val insets = win.getInsets(if (immersive) WindowInsetsCompat.Type.ime()

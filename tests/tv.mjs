@@ -18,8 +18,16 @@ try {
     page.on("pageerror", (err) => errors.push(String(err)));
     await page.addInitScript(() => {
       window.isTauri = true;
+      window.keyboardRequests = 0;
       window.__TAURI_INTERNALS__ = {
-        invoke: async () => null,
+        invoke: async (cmd) => {
+          if (cmd === "tv_keyboard") {
+            window.keyboardRequests++;
+            if (window.keyboardRequests === 1)
+              return { value: "https://example.invalid" };
+          }
+          return null;
+        },
         transformCallback: () => 1,
       };
     });
@@ -55,8 +63,14 @@ try {
     const field = page.locator(".welcome input[name=server]");
     assert.equal(await field.getAttribute("inputmode"), "none");
     await press("Enter");
-    assert.equal(await field.getAttribute("inputmode"), null);
+    assert.equal(await field.getAttribute("inputmode"), "none");
+    assert.equal(await field.inputValue(), "https://example.invalid");
+    await page.waitForFunction(() => window.keyboardRequests === 1);
+    await press("Enter");
+    await page.waitForFunction(() => window.keyboardRequests === 2);
+    assert.equal(await field.inputValue(), "https://example.invalid");
     await reach("ArrowDown", ".sample");
+    assert.equal(await page.evaluate(() => window.keyboardRequests), 2);
     await press("Enter");
     await page.waitForSelector(".rail");
     await page.waitForSelector(".hero .primary:focus");

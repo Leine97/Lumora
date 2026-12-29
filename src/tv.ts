@@ -1,3 +1,5 @@
+import { invoke } from "@tauri-apps/api/core";
+
 // Directional navigation for the TV build. Leave native form controls in
 // charge of text entry, picker dialogs and horizontal range adjustments.
 const targets =
@@ -167,6 +169,40 @@ function move(from: HTMLElement, root: HTMLElement, key: string) {
   }
   focus(best);
 }
+let editing = false;
+async function editField(field: HTMLInputElement | HTMLTextAreaElement) {
+  if (editing) return;
+  editing = true;
+  try {
+    const result = await invoke<{ value: string } | null>("tv_keyboard", {
+      payload: {
+        label:
+          field.placeholder ||
+          field.getAttribute("aria-label") ||
+          field.labels?.[0]?.textContent?.trim() ||
+          field.name,
+        value: field.value,
+        secret:
+          field.type === "password" || field.autocomplete.includes("password"),
+      },
+    });
+    if (result?.value != null && field.isConnected) {
+      // Use the browser setter so React receives the change on controlled fields too.
+      const proto =
+        field instanceof HTMLInputElement
+          ? HTMLInputElement.prototype
+          : HTMLTextAreaElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(
+        field,
+        result.value,
+      );
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  } finally {
+    editing = false;
+    if (field.isConnected) focus(field);
+  }
+}
 function remote(e: KeyboardEvent) {
   const active = document.activeElement as HTMLElement;
   const layer = overlay();
@@ -222,11 +258,10 @@ function remote(e: KeyboardEvent) {
     return;
   }
   if (ok) {
-    if (active.matches(textField) && active.inputMode === "none") {
+    if (active.matches(textField)) {
       consume();
-      active.blur();
-      active.removeAttribute("inputmode");
-      active.focus();
+      if (!e.repeat)
+        void editField(active as HTMLInputElement | HTMLTextAreaElement);
       return;
     }
     if (active.matches("button,summary,input[type=checkbox],a")) {

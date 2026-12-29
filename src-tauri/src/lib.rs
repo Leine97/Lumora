@@ -475,6 +475,16 @@ async fn open_project(source: bool) -> Result<()> {
     Ok(())
 }
 #[tauri::command]
+async fn tv_keyboard(payload: Value) -> Result<Value> {
+    #[cfg(target_os = "android")]
+    return phone::call("showKeyboard", payload);
+    #[cfg(windows)]
+    {
+        let _ = payload;
+        Err("Android TV only".into())
+    }
+}
+#[tauri::command]
 async fn phone_screen(full: bool, awake: bool) -> Result<()> {
     #[cfg(target_os = "android")]
     phone::call("screen", json!({"full":full,"awake":awake}))?;
@@ -521,6 +531,7 @@ pub fn run_with_dir(dir: Option<PathBuf>) {
     builder
         .invoke_handler(tauri::generate_handler![
             phone_screen,
+            tv_keyboard,
             phone_audio,
             connect,
             restore,

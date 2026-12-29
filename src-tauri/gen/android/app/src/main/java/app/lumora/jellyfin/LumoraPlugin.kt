@@ -13,6 +13,13 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.webkit.WebView
+import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.view.WindowManager
+import android.view.View
+import android.text.InputType
 import app.tauri.annotation.Command
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
@@ -121,6 +128,63 @@ class LumoraPlugin(private val host:Activity): Plugin(host) {
             } catch (_: Exception) {
                 invoke.reject("Could not open GitHub")
             }
+        }
+    }
+
+    @Command fun showKeyboard(invoke: Invoke) {
+        if (!BuildConfig.TELEVISION) {
+            invoke.reject("Android TV only")
+            return
+        }
+        val args = invoke.getArgs()
+        host.runOnUiThread {
+            if (host.isFinishing || host.isDestroyed) {
+                invoke.resolve()
+                return@runOnUiThread
+            }
+            // A native editor keeps the input connection when WebView resizes for the IME.
+            val secret = args.optBoolean("secret")
+            val editor = EditText(host).apply {
+                setSingleLine()
+                inputType = InputType.TYPE_CLASS_TEXT or if (secret)
+                    InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI or
+                    EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                isSaveEnabled = false
+                importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+                setText(args.optString("value"))
+                setSelection(length())
+            }
+            val gap = (20 * host.resources.displayMetrics.density).toInt()
+            val dialog = AlertDialog.Builder(host)
+                .setTitle(args.optString("label"))
+                .setView(FrameLayout(host).apply {
+                    setPadding(gap, gap / 2, gap, 0)
+                    addView(editor)
+                })
+                .setPositiveButton(android.R.string.ok, null)
+                .setNegativeButton(android.R.string.cancel, null)
+                .create()
+            if (secret) dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            var accepted = false
+            dialog.setOnDismissListener {
+                if (accepted) invoke.resolve(JSObject().apply { put("value", editor.text.toString()) })
+                else invoke.resolve()
+            }
+            dialog.setOnShowListener {
+                val ok = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                ok.setOnClickListener {
+                    accepted = true
+                    dialog.dismiss()
+                }
+                editor.setOnEditorActionListener { _, action, _ ->
+                    if (action == EditorInfo.IME_ACTION_DONE) ok.performClick() else false
+                }
+                editor.requestFocus()
+                editor.post { host.getSystemService(InputMethodManager::class.java).showSoftInput(editor, 0) }
+            }
+            dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+            dialog.show()
         }
     }
 
