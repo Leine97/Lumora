@@ -23,7 +23,7 @@ tauri = { version = "2.13.1", features = [] }
 axum = "0.8"
 tokio = { version = "1", features = ["fs", "io-util", "time", "macros"] }
 uuid = { version = "1", features = ["v4"] }
-sha2 = "0.10"
+sha2 = "0.11"
 tempfile="3"
 tower-http = { version = "0.6", features = ["fs"] }
 
