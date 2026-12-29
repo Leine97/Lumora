@@ -124,8 +124,32 @@ try {
     await page.waitForSelector(".spotlight .primary:focus");
     await press("ArrowUp");
     await page.waitForSelector("header input:focus");
+    const search = page.locator("header .search");
+    assert(
+      await search.evaluate((el) => {
+        const pill = getComputedStyle(el);
+        return (
+          pill.boxShadow !== "none" &&
+          parseFloat(pill.borderRadius) >= el.offsetHeight / 2 &&
+          getComputedStyle(el.querySelector("input")).outlineStyle === "none"
+        );
+      }),
+      "Search focus should follow the pill without a square inner outline",
+    );
     await press("Enter");
     await page.waitForSelector(".grid .imageButton");
+    await press("ArrowRight");
+    await page.waitForSelector(".search button:focus");
+    assert(
+      await search.evaluate(
+        (el) =>
+          getComputedStyle(el.querySelector("button")).backgroundColor ===
+          getComputedStyle(el).borderColor,
+      ),
+      "Clear should have its own highlight",
+    );
+    await press("ArrowLeft");
+    await page.waitForSelector("header input:focus");
     await reach("ArrowDown", ".grid .imageButton");
     const resultId = await page.locator(":focus").getAttribute("data-item-id");
     await press("Enter");

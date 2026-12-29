@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.3](https://github.com/Leine97/Lumora/releases/tag/v0.2.3)
+
+- On Android TV, the orange focus ring now follows the rounded search bar. The clear button gets its own circular highlight.
+
 ## [0.2.2](https://github.com/Leine97/Lumora/releases/tag/v0.2.2)
 
 - Android TV now keeps the whole card in view and remembers your place when you return to a row or search result.
