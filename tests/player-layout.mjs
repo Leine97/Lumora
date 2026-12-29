@@ -9,7 +9,8 @@ const browser = await chromium.launch({
   args: ["--mute-audio"],
 });
 try {
-  for (const [w, h, language] of [
+  for (const [w, h, language, tv = false] of [
+    [1280, 720, "en", true],
     [360, 780, "de"],
     [320, 640, "en"],
     [412, 915, "de"],
@@ -17,84 +18,89 @@ try {
   ]) {
     const page = await browser.newPage({
       viewport: { width: w, height: h },
-      isMobile: true,
+      isMobile: !tv,
       hasTouch: true,
     });
     page.setDefaultTimeout(4000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.addInitScript((lang) => {
-      localStorage.language = lang;
-      localStorage.volume = "0";
-      const item = {
-        Id: "ep",
-        Type: "Episode",
-        SeriesName: "Neon District",
-        Name: "An Unexpected Trip to the Other Side",
-        IndexNumber: 9,
-        ParentIndexNumber: 3,
-        SeriesId: "show",
-        OfficialRating: "TV-PG",
-        ProductionYear: 2024,
-        CommunityRating: 7.9,
-        Genres: ["Comedy"],
-        Overview: "A late-night train takes a detour.",
-        RunTimeTicks: 150000000,
-        UserData: {
-          PlaybackPositionTicks: 10000000,
-          LastPlayedDate: new Date().toISOString(),
-        },
-      };
-      Object.defineProperty(navigator, "userAgent", { value: "Android" });
-      window.isTauri = true;
-      window.__TAURI_INTERNALS__ = {
-        transformCallback: () => 1,
-        invoke: async (cmd, args) => {
-          if (cmd === "restore")
-            return {
-              name: "Alex",
-              server: "https://example.invalid",
-              media: location.origin,
-              user: "u",
-              device: "fake",
-            };
-          if (cmd === "downloads") return { list: [], folder: "Test" };
-          if (cmd !== "api") return null;
-          const path = args.path.split("?")[0];
-          if (path === "/Users/Me")
-            return { Policy: { IsAdministrator: true } };
-          if (path === "/UserItems/Resume") return [item];
-          if (path === "/Items/ep") return item;
-          if (path === "/Items/ep/PlaybackInfo")
-            return {
-              MediaSources: [
-                {
-                  Id: "ep",
-                  DefaultAudioStreamIndex: 1,
-                  SupportsDirectPlay: true,
-                  MediaStreams: [
-                    ...Array.from({ length: 11 }, (_, n) => ({
-                      Index: n + 1,
-                      Type: "Audio",
-                      DisplayTitle:
-                        ["English", "Deutsch", "Japanese", "French"][n % 4] +
-                        " · Dolby Digital Plus 5.1 · Track " +
-                        (n + 1),
-                    })),
-                    ...["English", "Deutsch", "Japanese"].map((name, n) => ({
-                      Index: 20 + n,
-                      Type: "Subtitle",
-                      DisplayTitle: name + " · SDH",
-                      IsTextSubtitleStream: true,
-                    })),
-                  ],
-                },
-              ],
-            };
-          return [];
-        },
-      };
-    }, language);
+    await page.addInitScript(
+      ([lang, tv]) => {
+        localStorage.language = lang;
+        localStorage.volume = "0";
+        const item = {
+          Id: "ep",
+          Type: "Episode",
+          SeriesName: "Neon District",
+          Name: "An Unexpected Trip to the Other Side",
+          IndexNumber: 9,
+          ParentIndexNumber: 3,
+          SeriesId: "show",
+          OfficialRating: "TV-PG",
+          ProductionYear: 2024,
+          CommunityRating: 7.9,
+          Genres: ["Comedy"],
+          Overview: "A late-night train takes a detour.",
+          RunTimeTicks: 150000000,
+          UserData: {
+            PlaybackPositionTicks: 10000000,
+            LastPlayedDate: new Date().toISOString(),
+          },
+        };
+        Object.defineProperty(navigator, "userAgent", {
+          value: tv ? "Android LumoraAndroid LumoraTV" : "Android",
+        });
+        window.isTauri = true;
+        window.__TAURI_INTERNALS__ = {
+          transformCallback: () => 1,
+          invoke: async (cmd, args) => {
+            if (cmd === "restore")
+              return {
+                name: "Alex",
+                server: "https://example.invalid",
+                media: location.origin,
+                user: "u",
+                device: "fake",
+              };
+            if (cmd === "downloads") return { list: [], folder: "Test" };
+            if (cmd !== "api") return null;
+            const path = args.path.split("?")[0];
+            if (path === "/Users/Me")
+              return { Policy: { IsAdministrator: true } };
+            if (path === "/UserItems/Resume") return [item];
+            if (path === "/Items/ep") return item;
+            if (path === "/Items/ep/PlaybackInfo")
+              return {
+                MediaSources: [
+                  {
+                    Id: "ep",
+                    DefaultAudioStreamIndex: 1,
+                    SupportsDirectPlay: true,
+                    MediaStreams: [
+                      ...Array.from({ length: 11 }, (_, n) => ({
+                        Index: n + 1,
+                        Type: "Audio",
+                        DisplayTitle:
+                          ["English", "Deutsch", "Japanese", "French"][n % 4] +
+                          " · Dolby Digital Plus 5.1 · Track " +
+                          (n + 1),
+                      })),
+                      ...["English", "Deutsch", "Japanese"].map((name, n) => ({
+                        Index: 20 + n,
+                        Type: "Subtitle",
+                        DisplayTitle: name + " · SDH",
+                        IsTextSubtitleStream: true,
+                      })),
+                    ],
+                  },
+                ],
+              };
+            return [];
+          },
+        };
+      },
+      [language, tv],
+    );
     await page.route("**/Videos/ep/stream?*", (r) =>
       r.fulfill({ status: 302, headers: { location: "/art/preview0.mp4" } }),
     );
@@ -103,6 +109,54 @@ try {
     );
     await page.route("**/UserImage?*", (r) => r.fulfill({ status: 404 }));
     await page.goto(server.resolvedUrls.local[0]);
+    if (tv) {
+      // No spotlight in this fixture. The first nonempty row is the top.
+      const press = async (key) => {
+        await page.keyboard.press(key);
+        await page.waitForTimeout(80);
+      };
+      await page.waitForSelector(".imageButton:focus");
+      await press("ArrowUp");
+      await page.waitForSelector("header input:focus");
+      await press("ArrowDown");
+      await page.waitForSelector(".imageButton:focus");
+      await press("Enter");
+      await page.waitForSelector(".details .primary:focus");
+      await press("Enter");
+      await page.waitForFunction(
+        () => document.querySelector("video")?.currentTime > 0,
+      );
+      await press("Enter");
+      await press("ArrowDown");
+      for (
+        let n = 0;
+        n < 6 &&
+        !(await page.locator('[title="Playback options"]:focus').count());
+        n++
+      )
+        await press("ArrowRight");
+      await page.waitForSelector('[title="Playback options"]:focus');
+      await press("Enter");
+      await page.waitForSelector(".menuTabs :focus");
+      await press("ArrowDown");
+      await press("ArrowDown");
+      await page.waitForSelector(".preference:focus");
+      for (const choice of ["Quality", "Audio"]) {
+        const selector = '[data-choice="' + choice + '"]:focus';
+        await page.waitForSelector(selector);
+        await press("Enter");
+        await page.waitForSelector('.pickList [aria-pressed="true"]:focus');
+        await page.evaluate(() => window.lumoraBack());
+        await page.waitForSelector(selector);
+        if (choice === "Quality") await press("ArrowDown");
+      }
+      await page.evaluate(() => window.lumoraBack());
+      await page.waitForSelector('[title="Playback options"]:focus');
+      assert.deepEqual(errors, []);
+      console.log("TV submenus passed");
+      await page.close();
+      continue;
+    }
     await page.locator(".card .caption").first().tap();
     await page.locator(".details .refreshMedia").waitFor();
     async function shot(key) {

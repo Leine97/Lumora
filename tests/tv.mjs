@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
 const browser = await chromium.launch({
   channel: "chrome",
+  headless: true,
   args: ["--mute-audio"],
 });
 try {
@@ -18,11 +19,15 @@ try {
     page.on("pageerror", (err) => errors.push(String(err)));
     await page.addInitScript(() => {
       window.isTauri = true;
+      localStorage.skip = "2"; // Fit multiple seeks into the 15-second sample.
       window.keyboardRequests = 0;
       window.__TAURI_INTERNALS__ = {
         invoke: async (cmd) => {
           if (cmd === "tv_keyboard") {
             window.keyboardRequests++;
+            if (window.keyboardRequests === 3)
+              return { value: "demo", direction: 1 };
+            if (window.keyboardRequests === 4) return { value: "neon" };
             if (window.keyboardRequests === 1)
               return { value: "https://example.invalid" };
           }
@@ -69,12 +74,106 @@ try {
     await press("Enter");
     await page.waitForFunction(() => window.keyboardRequests === 2);
     assert.equal(await field.inputValue(), "https://example.invalid");
+    await press("ArrowDown");
+    await page.waitForSelector(".welcome input[name=name]:focus");
+    await press("Enter");
+    await page.waitForSelector(".welcome input[name=password]:focus");
+    await press("ArrowRight");
+    await page.waitForSelector(".password button:focus");
+    await press("ArrowUp");
+    await page.waitForSelector(".welcome input[name=name]:focus");
     await reach("ArrowDown", ".sample");
-    assert.equal(await page.evaluate(() => window.keyboardRequests), 2);
+    assert.equal(await page.evaluate(() => window.keyboardRequests), 3);
     await press("Enter");
     await page.waitForSelector(".rail");
     await page.waitForSelector(".hero .primary:focus");
-    await reach("ArrowDown", ".rail .imageButton");
+    await press("ArrowDown");
+    const resume = page.locator(".rail.land .imageButton:focus");
+    assert.equal(await resume.count(), 1);
+    async function checkCaption() {
+      assert(
+        await page.locator(".card:focus-within").evaluate((card) => {
+          const a = card.getBoundingClientRect();
+          const b = card.closest("main").getBoundingClientRect();
+          return (
+            a.top >= b.top - 1 &&
+            a.bottom <= b.bottom + 1 &&
+            a.left >= b.left &&
+            a.right <= b.right
+          );
+        }),
+        "Entire card and caption should be visible",
+      );
+    }
+    await checkCaption();
+    // Go to the last row, then hold Up. The header needs a separate press.
+    for (const dir of [
+      "ArrowDown",
+      "ArrowDown",
+      "ArrowUp",
+      "ArrowUp",
+      "ArrowUp",
+      "ArrowUp",
+    ]) {
+      if (dir === "ArrowUp") await page.keyboard.down(dir);
+      else await press(dir);
+      if (dir === "ArrowUp")
+        assert.equal(await page.locator("header :focus").count(), 0);
+    }
+    await page.keyboard.up("ArrowUp");
+    await page.waitForSelector(".spotlight .primary:focus");
+    await press("ArrowUp");
+    await page.waitForSelector("header input:focus");
+    await press("Enter");
+    await page.waitForSelector(".grid .imageButton");
+    await reach("ArrowDown", ".grid .imageButton");
+    const resultId = await page.locator(":focus").getAttribute("data-item-id");
+    await press("Enter");
+    await page.waitForSelector(".details .primary:focus");
+    await page.evaluate(() => window.lumoraBack());
+    await page.waitForSelector(".grid .imageButton:focus");
+    assert.equal(
+      await page.locator(":focus").getAttribute("data-item-id"),
+      resultId,
+    );
+    await page.evaluate(() => window.lumoraBack());
+    await page.waitForSelector(".spotlight .primary:focus");
+    await press("ArrowDown");
+    await page.evaluate(() => {
+      for (const type of ["keydown", "keydown", "keyup"])
+        window.dispatchEvent(new KeyboardEvent(type, { key: "ArrowUp" }));
+    });
+    await page.waitForSelector(".spotlight .primary:focus");
+    await press("ArrowRight");
+    await press("ArrowDown");
+    await checkCaption();
+    await press("ArrowUp");
+    await page.waitForSelector(".spotlight .secondary:focus");
+    await press("ArrowDown");
+    await press("ArrowRight");
+    const second = await resume.getAttribute("data-item-id");
+    const count = await page.locator(".rail.land .imageButton").count();
+    for (let n = 2; n < count; n++) {
+      await press("ArrowRight");
+      await checkCaption();
+    }
+    await press("ArrowRight");
+    await page.waitForSelector(".shelf h2 button:focus");
+    for (let n = count; n > 1; n--) await press("ArrowLeft");
+    assert.equal(await resume.getAttribute("data-item-id"), second);
+    await press("ArrowDown");
+    assert.equal(
+      await page.locator(".shelf").nth(1).locator(".imageButton:focus").count(),
+      1,
+    );
+    await checkCaption();
+    await press("ArrowUp");
+    assert.equal(await resume.getAttribute("data-item-id"), second);
+    await press("ArrowLeft");
+    await press("ArrowLeft");
+    await page.waitForSelector("nav .selected:focus");
+    await press("ArrowRight");
+    await checkCaption();
     await press("ArrowRight");
     const label = await page.locator(":focus").getAttribute("aria-label");
     await press("Enter");
@@ -89,15 +188,44 @@ try {
     await press("ArrowDown");
     await press("Enter");
     await reach("ArrowDown", ".grid .imageButton");
+    const gridId = await page.locator(":focus").getAttribute("data-item-id");
+    await press("Enter");
+    await page.waitForSelector(".details .primary:focus");
+    await page.evaluate(() => window.lumoraBack());
+    await page.waitForSelector(".grid .imageButton:focus");
+    assert.equal(
+      await page.locator(":focus").getAttribute("data-item-id"),
+      gridId,
+    );
     await press("Enter");
     await page.waitForSelector(".details .primary:focus");
     await press("Enter");
-    await page.waitForSelector(".player .mainPlay:focus");
+    await page.waitForSelector(".player .timeline input:focus");
     await page.waitForFunction(
       () => document.querySelector("video")?.currentTime > 0,
     );
+    await page.waitForSelector(".player:not(.show)", { timeout: 5500 });
+    const video = page.locator("video");
+    const start = await video.evaluate((v) => v.currentTime);
+    await press("ArrowRight");
+    await press("ArrowRight");
+    const after = await video.evaluate((v) => v.currentTime);
+    assert(
+      after >= start + 3.9 && after < start + 5,
+      "Both presses should seek",
+    );
     await press("Enter");
-    assert(await page.locator("video").evaluate((v) => v.paused));
+    assert(await video.evaluate((v) => v.paused));
+    const pausedAt = await video.evaluate((v) => v.currentTime);
+    await press("ArrowLeft");
+    await press("ArrowLeft");
+    assert(
+      Math.abs((await video.evaluate((v) => v.currentTime)) - pausedAt + 4) <
+        0.1,
+    );
+    assert.equal(await page.locator(".timeline input:focus").count(), 1);
+    await press("ArrowDown");
+    await page.waitForSelector(".controls .mainPlay:focus");
     await reach("ArrowRight", 'button[title="Subtitles"]');
     await press("Enter");
     await page.waitForSelector(".options :focus");

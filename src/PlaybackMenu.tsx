@@ -1,6 +1,6 @@
 import { tr } from "./i18n";
-import { compact } from "./android";
-import { useState } from "react";
+import { compact, tv } from "./android";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   ChevronRight,
   ChevronLeft,
@@ -117,6 +117,18 @@ const tabs = ["Playback", "Picture", "Skipping"] as const;
 export function PlaybackMenu(p: Props) {
   const [tab, go] = useState<(typeof tabs)[number]>("Playback");
   const [detail, choose] = useState<"Quality" | "Audio" | null>(null);
+  const menu = useRef<HTMLElement>(null);
+  const previous = useRef(detail);
+  useLayoutEffect(() => {
+    if (!tv) return;
+    const origin = previous.current;
+    previous.current = detail;
+    if (!origin && !detail) return;
+    const selector = detail
+      ? '.pickList [aria-pressed="true"]'
+      : '[data-choice="' + origin + '"]';
+    menu.current?.querySelector<HTMLElement>(selector)?.focus();
+  }, [detail]);
   const tracks = p.audios.map((t) => ({
     value: t.Index,
     label: t.DisplayTitle || t.Language || t.Codec || "Track " + t.Index,
@@ -136,6 +148,7 @@ export function PlaybackMenu(p: Props) {
   }
   return (
     <section
+      ref={menu}
       className="options playback"
       aria-label={tr("Playback settings")}
       onKeyDown={(e) => {
@@ -230,6 +243,7 @@ export function PlaybackMenu(p: Props) {
             {!p.demo && (
               <button
                 className="preference"
+                data-choice="Quality"
                 onClick={() => {
                   setPage(0);
                   choose("Quality");
@@ -248,6 +262,7 @@ export function PlaybackMenu(p: Props) {
             {track && (
               <button
                 className="preference"
+                data-choice="Audio"
                 onClick={() => {
                   setPage(
                     Math.floor(

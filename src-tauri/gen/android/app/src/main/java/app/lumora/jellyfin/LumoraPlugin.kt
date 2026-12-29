@@ -19,6 +19,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.view.WindowManager
 import android.view.View
+import android.view.KeyEvent
 import android.text.InputType
 import app.tauri.annotation.Command
 import app.tauri.annotation.TauriPlugin
@@ -167,18 +168,44 @@ class LumoraPlugin(private val host:Activity): Plugin(host) {
                 .create()
             if (secret) dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
             var accepted = false
+            var direction = 0
             dialog.setOnDismissListener {
-                if (accepted) invoke.resolve(JSObject().apply { put("value", editor.text.toString()) })
-                else invoke.resolve()
+                PlaybackService.view.get()?.requestFocus()
+                if (accepted) invoke.resolve(JSObject().apply {
+                    put("value", editor.text.toString())
+                    put("direction", direction)
+                }) else invoke.resolve()
             }
             dialog.setOnShowListener {
                 val ok = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 ok.setOnClickListener {
                     accepted = true
+                    host.getSystemService(InputMethodManager::class.java)
+                        .hideSoftInputFromWindow(editor.windowToken, 0)
                     dialog.dismiss()
                 }
-                editor.setOnEditorActionListener { _, action, _ ->
-                    if (action == EditorInfo.IME_ACTION_DONE) ok.performClick() else false
+                editor.setOnEditorActionListener { _, action, event ->
+                    // Physical Enter can report IME_NULL instead of DONE.
+                    when {
+                        action == EditorInfo.IME_ACTION_NEXT -> {
+                            direction = 1
+                            ok.performClick()
+                        }
+                        action == EditorInfo.IME_ACTION_DONE ||
+                            event?.keyCode == KeyEvent.KEYCODE_ENTER -> ok.performClick()
+                        else -> false
+                    }
+                }
+                // The IME consumes its own D-pad input first. Once dismissed,
+                // let the next vertical press leave the editor in one step.
+                if (args.optBoolean("login")) editor.setOnKeyListener { _, code, event ->
+                    if (code != KeyEvent.KEYCODE_DPAD_DOWN && code != KeyEvent.KEYCODE_DPAD_UP)
+                        return@setOnKeyListener false
+                    if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                        direction = if (code == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1
+                        ok.performClick()
+                    }
+                    true
                 }
                 editor.requestFocus()
                 editor.post { host.getSystemService(InputMethodManager::class.java).showSoftInput(editor, 0) }

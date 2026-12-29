@@ -431,6 +431,7 @@ function Card({
       <div className="picture">
         <button
           className="imageButton"
+          data-item-id={tv ? i.Id : undefined}
           onClick={open}
           aria-label={tr("Details for ") + fullName(i)}
         >
@@ -511,7 +512,7 @@ function Rail({
     { go } = useApp();
   if (!items.length) return null;
   return (
-    <section className="shelf">
+    <section className="shelf" data-shelf={title}>
       <h2>
         {tr(title)}
         <div>
@@ -1137,7 +1138,7 @@ function Browse({
           </div>
         )}
       </div>
-      <div className={"grid " + (land ? "land" : "")}>
+      <div className={"grid " + (land ? "land" : "")} aria-busy={busy}>
         {shown.map((i) => (
           <Card
             wide={land}
@@ -1507,8 +1508,10 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
         return true;
       }
       if (playing || m.panel) {
-        window.dispatchEvent(
-          new KeyboardEvent("keydown", { key: "Escape", code: "Escape" }),
+        // Let the focused TV submenu handle Back before the player closes.
+        const target = tv ? document.activeElement ?? window : window;
+        target.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }),
         );
         return true;
       }
@@ -1523,7 +1526,7 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
     };
   });
   function go(p: Page) {
-    if (tv) rememberTVFocus(page);
+    if (tv) rememberTVFocus(page, q);
     setMore(false);
     if (compact()) m.show(null);
     if (q && (p.detail || p.folder || p.music?.detail || p.videoList))
@@ -1677,7 +1680,7 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
   }
   useEffect(() => {
     content.current?.scrollTo(0, 0);
-    if (tv && !q) restoreTVFocus(page);
+    if (tv) restoreTVFocus(page, q);
   }, [page, q]);
   useEffect(() => {
     if (playing) return;

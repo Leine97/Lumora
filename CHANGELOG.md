@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/Leine97/Lumora/releases/tag/v0.2.2)
+
+- Android TV now keeps the whole card in view and remembers your place when you return to a row or search result.
+- Holding Up on Home stops at the top row. Press Up again to reach Search.
+- Move between sign-in fields after closing the keyboard without pressing Back again.
+- Seek repeatedly with Left and Right. Press Down to navigate playback controls. Back returns from audio and quality choices to the playback menu.
+
 ## [0.2.1](https://github.com/Leine97/Lumora/releases/tag/v0.2.1)
 
 - On Android TV, press OK on a text field to open the on-screen keyboard. Moving between fields with the remote keeps it closed.
