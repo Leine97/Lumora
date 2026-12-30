@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.5.1](https://github.com/Leine97/Lumora/releases/tag/v0.5.1)
+
+- Hide Spotlight from the home screen in Settings without losing your list or rotation preferences.
+
 ## [0.5.0](https://github.com/Leine97/Lumora/releases/tag/v0.5.0)
 
 - Direct playback and downloads now use LibVLC on Windows, Android and Android TV with Lumora's existing controls.

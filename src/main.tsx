@@ -700,7 +700,7 @@ function Landing({ library: h }: { library: typeof homeData }) {
       : recent.slice(0, 5);
   return (
     <>
-      {featured.length > 0 && (
+      {spotlight.visible && featured.length > 0 && (
         <Spotlight key={featured.map((i) => i.Id).join(",")} items={featured} />
       )}
       <Rail
@@ -1233,62 +1233,81 @@ function Settings({ out, folders }: { out: () => void; folders: Item[] }) {
               <Clapperboard />
               Spotlight
             </h2>
-            <p>{tr(spotlight.status) || tr("Checking Media Bar Enhanced…")}</p>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={spotlight.visible}
+                onChange={(e) => spotlight.show(e.target.checked)}
+              />
+              {tr("Show spotlight")}
+            </label>
+            {spotlight.visible && (
+              <p>
+                {tr(spotlight.status) || tr("Checking Media Bar Enhanced…")}
+              </p>
+            )}
           </div>
-          {!s.demo && (
-            <label>
-              {tr("Featured content")}
-              <select
-                value={spotlight.choice}
-                onChange={(e) => spotlight.select(e.target.value)}
-              >
-                <option value="auto">Media Bar Enhanced · Auto</option>
-                <option value="custom">{tr("Custom Content")}</option>
-                {spotlight.choice.startsWith("list:") &&
-                  !spotlight.names.includes(spotlight.choice.slice(5)) && (
-                    <option value={spotlight.choice}>
-                      {spotlight.choice.slice(5)} {tr("(unavailable)")}
+          {spotlight.visible && (
+            <>
+              {!s.demo && (
+                <label>
+                  {tr("Featured content")}
+                  <select
+                    value={spotlight.choice}
+                    onChange={(e) => spotlight.select(e.target.value)}
+                  >
+                    <option value="auto">Media Bar Enhanced · Auto</option>
+                    <option value="custom">{tr("Custom Content")}</option>
+                    {spotlight.choice.startsWith("list:") &&
+                      !spotlight.names.includes(spotlight.choice.slice(5)) && (
+                        <option value={spotlight.choice}>
+                          {spotlight.choice.slice(5)} {tr("(unavailable)")}
+                        </option>
+                      )}
+                    {spotlight.names.map((name) => (
+                      <option key={name} value={"list:" + name}>
+                        {name}
+                      </option>
+                    ))}
+                    <option value="recent">{tr("Recently added")}</option>
+                  </select>
+                </label>
+              )}
+              {!s.demo && (
+                <label>
+                  {spotlight.choice === "recent"
+                    ? tr("Show")
+                    : tr("If unavailable")}
+                  <select
+                    value={
+                      spotlight.choice === "recent" &&
+                      spotlight.fallback === "hide"
+                        ? "both"
+                        : spotlight.fallback
+                    }
+                    onChange={(e) => spotlight.changeFallback(e.target.value)}
+                  >
+                    <option value="both">
+                      {tr("Latest movies and series")}
                     </option>
-                  )}
-                {spotlight.names.map((name) => (
-                  <option key={name} value={"list:" + name}>
-                    {name}
-                  </option>
-                ))}
-                <option value="recent">{tr("Recently added")}</option>
-              </select>
-            </label>
+                    <option value="movies">{tr("Latest movies")}</option>
+                    <option value="series">{tr("Latest series")}</option>
+                    {spotlight.choice !== "recent" && (
+                      <option value="hide">{tr("Hide spotlight")}</option>
+                    )}
+                  </select>
+                </label>
+              )}
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={!spotlight.paused}
+                  onChange={(e) => spotlight.pause(!e.target.checked)}
+                />
+                {tr("Rotate every")} {spotlight.ms / 1000}s
+              </label>
+            </>
           )}
-          {!s.demo && (
-            <label>
-              {spotlight.choice === "recent"
-                ? tr("Show")
-                : tr("If unavailable")}
-              <select
-                value={
-                  spotlight.choice === "recent" && spotlight.fallback === "hide"
-                    ? "both"
-                    : spotlight.fallback
-                }
-                onChange={(e) => spotlight.changeFallback(e.target.value)}
-              >
-                <option value="both">{tr("Latest movies and series")}</option>
-                <option value="movies">{tr("Latest movies")}</option>
-                <option value="series">{tr("Latest series")}</option>
-                {spotlight.choice !== "recent" && (
-                  <option value="hide">{tr("Hide spotlight")}</option>
-                )}
-              </select>
-            </label>
-          )}
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={!spotlight.paused}
-              onChange={(e) => spotlight.pause(!e.target.checked)}
-            />
-            {tr("Rotate every")} {spotlight.ms / 1000}s
-          </label>
         </section>
         <section className="playbackPrefs">
           <h2>
@@ -1509,9 +1528,13 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
       }
       if (playing || m.panel) {
         // Let the focused TV submenu handle Back before the player closes.
-        const target = tv ? document.activeElement ?? window : window;
+        const target = tv ? (document.activeElement ?? window) : window;
         target.dispatchEvent(
-          new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }),
+          new KeyboardEvent("keydown", {
+            key: "Escape",
+            code: "Escape",
+            bubbles: true,
+          }),
         );
         return true;
       }

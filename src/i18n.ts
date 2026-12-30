@@ -208,6 +208,7 @@ const de: Record<string, string> = {
   "Load more": "Mehr laden",
   "Exit sample library": "Beispielbibliothek verlassen",
   Spotlight: "Spotlight",
+  "Show spotlight": "Spotlight anzeigen",
   "Checking Media Bar Enhanced…": "Media Bar Enhanced wird geprüft…",
   "Featured content": "Inhaltsquelle",
   "Media Bar Enhanced · Auto": "Media Bar Enhanced · Auto",

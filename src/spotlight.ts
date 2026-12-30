@@ -149,6 +149,9 @@ export async function resolve(
 }
 export function useSpotlight(s: Session, refresh: number) {
   const storage = "spotlight." + s.server + "/" + s.user;
+  const [visible, setVisible] = useState(
+    () => localStorage.getItem(storage + ".visible") !== "off",
+  );
   const [choice, select] = useState(localStorage.getItem(storage) || "auto");
   const [fallback, setFallback] = useState(
     localStorage.getItem(storage + ".fallback") || "both",
@@ -161,6 +164,7 @@ export function useSpotlight(s: Session, refresh: number) {
   });
   const [paused, pause] = useState(localStorage.getItem("rotation") === "off");
   useEffect(() => {
+    if (!visible) return;
     let stopped = false;
     async function read() {
       if (s.demo) {
@@ -196,9 +200,14 @@ export function useSpotlight(s: Session, refresh: number) {
     return () => {
       stopped = true;
     };
-  }, [s, choice, refresh]);
+  }, [s, choice, refresh, visible]);
   return {
     ...result,
+    visible,
+    show: (value: boolean) => {
+      localStorage.setItem(storage + ".visible", value ? "on" : "off");
+      setVisible(value);
+    },
     choice,
     fallback,
     changeFallback: (v: string) => {
