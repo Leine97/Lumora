@@ -10,6 +10,7 @@ const browser = await chromium.launch({
 });
 try {
   for (const action of [
+    "windows-output",
     "end",
     "exit",
     "error",
@@ -19,9 +20,11 @@ try {
   ]) {
     const page = await browser.newPage({
       userAgent:
-        action === "phone-focus"
-          ? "Android LumoraAndroid"
-          : "Android LumoraAndroid LumoraTV",
+        action === "windows-output"
+          ? "Windows"
+          : action === "phone-focus"
+            ? "Android LumoraAndroid"
+            : "Android LumoraAndroid LumoraTV",
       viewport: { width: 1280, height: 720 },
     });
     page.setDefaultTimeout(6500);
@@ -45,6 +48,7 @@ try {
       window.statusVlc = { state: 3, time: 4, duration: 15, video: true };
       window.isTauri = true;
       window.__TAURI_INTERNALS__ = {
+        metadata: { currentWindow: { label: "main" } },
         transformCallback: () => 1,
         invoke: async (cmd, args) => {
           if (cmd === "restore")
@@ -106,6 +110,17 @@ try {
         },
       };
     });
+    if (action === "windows-output") {
+      await page.addInitScript(() => {
+        localStorage.mediaOutput = JSON.stringify({
+          id: "test",
+          label: "USB Headset",
+        });
+        navigator.mediaDevices.enumerateDevices = async () => [
+          { kind: "audiooutput", deviceId: "test", label: "USB Headset" },
+        ];
+      });
+    }
     await page.goto(server.resolvedUrls.local[0]);
     if (action === "software")
       await page.evaluate(() => (window.failHardware = true));
@@ -118,6 +133,29 @@ try {
         document.hasFocus = () => false;
       });
     await page.locator(".details .primary").click();
+    if (action === "windows-output") {
+      await page.waitForFunction(() =>
+        window.log.some((x) => x.action === "open"),
+      );
+      assert.equal(
+        await page.evaluate(
+          () => window.log.find((x) => x.action === "open").output,
+        ),
+        "USB Headset",
+      );
+      await page.evaluate(() => {
+        navigator.mediaDevices.enumerateDevices = async () => [
+          { kind: "audiooutput", deviceId: "other", label: "Speakers" },
+        ];
+        navigator.mediaDevices.dispatchEvent(new Event("devicechange"));
+      });
+      await page.waitForFunction(() =>
+        window.log.some((x) => x.action === "output" && x.output === ""),
+      );
+      console.log("LibVLC Windows output and unplug passed");
+      await page.close();
+      continue;
+    }
     if (action === "phone-focus") {
       await page.locator(".player").waitFor();
       await page.waitForTimeout(1700);

@@ -1,3 +1,4 @@
+import { OutputSetting } from "./OutputSetting";
 import { Globe, ChevronDown } from "lucide-react";
 import { useLanguage, setLanguage, german, tr } from "./i18n";
 import { watching, expiryMonths, expiryOptions } from "./watching";
@@ -1313,6 +1314,7 @@ function Settings({ out, folders }: { out: () => void; folders: Item[] }) {
           <h2>
             <MonitorPlay /> {tr("Playback")}
           </h2>
+          <OutputSetting />
           <label>
             {tr("Continue watching · Hide after")}
             <select

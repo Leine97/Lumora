@@ -1,3 +1,4 @@
+import { connectOutput } from "./OutputSetting";
 import { tr } from "./i18n";
 import { android, AndroidAudio } from "./android";
 import { useEffect, useRef, useState } from "react";
@@ -201,6 +202,7 @@ export function MusicBar({
           () => actions.current.previous(),
         )
       : new Audio();
+    const output = a instanceof HTMLMediaElement ? connectOutput(a) : null;
     m.pause(true);
     m.audio.current = a;
     a.volume = +(localStorage.musicVolume ?? 0.8);
@@ -308,13 +310,19 @@ export function MusicBar({
           ". Check the server connection or try another track.",
       );
     };
-    if (m.autoStart.current) start();
-    else {
+    if (m.autoStart.current) {
+      if (output)
+        void output.ready.then(() => {
+          if (!dead) start();
+        });
+      else start();
+    } else {
       wait(false);
       m.autoStart.current = true;
     }
     return () => {
       dead = true;
+      output?.release();
       report("/Stopped");
       a.onplaying =
         a.onpause =

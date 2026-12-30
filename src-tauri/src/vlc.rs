@@ -3,7 +3,7 @@
 use super::{Result, Value, json};
 use libloading::Library;
 use std::{
-    ffi::{CString, c_char, c_void},
+    ffi::{CStr, CString, c_char, c_void},
     io::{Read, Write},
     sync::{
         Arc, Mutex,
@@ -17,6 +17,12 @@ use windows::{
 };
 
 type Ptr = *mut c_void;
+#[repr(C)]
+struct OutputDevice {
+    next: *mut OutputDevice,
+    device: *mut c_char,
+    description: *mut c_char,
+}
 #[repr(C)]
 struct TrackDescription {
     id: i32,
@@ -70,6 +76,9 @@ api! {
     media_player_get_state(Ptr)->i32;
     media_player_set_rate(Ptr,f32)->i32;
     audio_set_volume(Ptr,i32)->i32;
+    audio_output_device_enum(Ptr)->*mut OutputDevice;
+    audio_output_device_list_release(*mut OutputDevice)->();
+    audio_output_device_set(Ptr,*const c_char,*const c_char)->();
     audio_get_track(Ptr)->i32;
     audio_set_track(Ptr,i32)->i32;
     audio_get_track_description(Ptr)->*mut TrackDescription;
@@ -309,6 +318,9 @@ impl Player {
                 audio_attempts: 0,
                 id,
             };
+            if let Some(name) = args["output"].as_str().filter(|s| !s.is_empty()) {
+                this.set_output(name);
+            }
             this.update("settings", args);
             if (api.media_player_play)(p) < 0 {
                 return Err("Cannot start video".into());
@@ -319,6 +331,30 @@ impl Player {
             Ok(this)
         }
     }
+    // WebView2 hashes device IDs per origin. Match the Windows friendly
+    // name against VLC's own endpoints and only pass VLC-provided IDs.
+    fn set_output(&self, name: &str) {
+        unsafe {
+            let p = self.player as Ptr;
+            let head = (self.api.audio_output_device_enum)(p);
+            let mut item = head;
+            let mut id = c"".as_ptr();
+            while !item.is_null() && !name.is_empty() {
+                let d = &*item;
+                if !d.description.is_null()
+                    && !d.device.is_null()
+                    && CStr::from_ptr(d.description).to_bytes() == name.as_bytes()
+                {
+                    id = d.device;
+                    break;
+                }
+                item = d.next;
+            }
+            (self.api.audio_output_device_set)(p, std::ptr::null(), id);
+            (self.api.audio_output_device_list_release)(head);
+        }
+    }
+
     fn audio_ready(&mut self) -> bool {
         let Some(mut ordinal) = self.requested_audio else {
             return true;
@@ -360,6 +396,7 @@ impl Player {
             let api = &self.api;
             let p = self.player as Ptr;
             match action {
+                "output" => self.set_output(args["output"].as_str().unwrap_or_default()),
                 "pause" => (api.media_player_set_pause)(p, 1),
                 "play" => (api.media_player_set_pause)(p, 0),
                 "seek" => (api.media_player_set_time)(

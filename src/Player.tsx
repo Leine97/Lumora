@@ -1,3 +1,4 @@
+import { connectOutput } from "./OutputSetting";
 import { VlcVideo } from "./VlcVideo";
 import { tr } from "./i18n";
 import { TouchLock } from "./TouchLock";
@@ -401,6 +402,7 @@ export default function Player({
         ? new VlcVideo(canvas.current, picture)
         : null;
     const v = (video.current = engine ?? html);
+    const output = android || engine ? null : connectOutput(html);
     setNative(!!engine);
     v.volume = volume;
     v.muted = mute;
@@ -631,6 +633,8 @@ export default function Player({
     };
     v.onerror = problem;
     async function load() {
+      if (output) await output.ready;
+      if (gone) return;
       // Android shows a first-use system overlay while rotating into immersive
       // mode. Let the window settle before attaching a native video surface.
       if (engine && android && !tv && full && !localStorage.immersiveReady) {
@@ -868,6 +872,7 @@ export default function Player({
     });
     return () => {
       gone = true;
+      output?.release();
       disarm();
       report("Stopped");
       v.onplay =

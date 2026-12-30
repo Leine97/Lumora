@@ -1,3 +1,4 @@
+import { outputName, watchOutput } from "./OutputSetting";
 import { invoke } from "@tauri-apps/api/core";
 import { attachFrames } from "./vlcFrames";
 import type { readPicture } from "./PlaybackMenu";
@@ -10,6 +11,7 @@ export class VlcVideo {
   private id = crypto.randomUUID();
   private position = 0;
   private active = false;
+  private unwatch?: () => void;
   private disposed = false;
   private revision = 0;
   private timer = 0;
@@ -86,11 +88,17 @@ export class VlcVideo {
     this.position = seconds;
     this.paused = paused;
     this.active = true;
+    let output = outputName();
+    this.unwatch = watchOutput(() => {
+      if (output === outputName()) return;
+      output = outputName();
+      this.command("output", { output });
+    });
     this.starting = seconds > 0;
     this.lastMove = Date.now();
     this.command(
       "open",
-      { url, seconds, paused, track, software, ...this.settings() },
+      { url, seconds, paused, track, software, output, ...this.settings() },
       () => this.poll(),
     );
   }
@@ -186,6 +194,7 @@ export class VlcVideo {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.unwatch?.();
     window.clearTimeout(this.timer);
     this.detach();
     if (this.active) this.command("stop");

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.5.2](https://github.com/Leine97/Lumora/releases/tag/v0.5.2)
+
+- Choose your speakers or headphones in Playback settings on Windows.
+
 ## [0.5.1](https://github.com/Leine97/Lumora/releases/tag/v0.5.1)
 
 - Hide Spotlight from the home screen in Settings without losing your list or rotation preferences.
