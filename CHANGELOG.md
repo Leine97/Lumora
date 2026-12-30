@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.0](https://github.com/Leine97/Lumora/releases/tag/v0.5.0)
+
+- Direct playback and downloads now use LibVLC on Windows, Android and Android TV with Lumora's existing controls.
+- Fixed a delay before the first video on Android and kept audio track changes paused when playback is paused.
+- Android Back now leaves fullscreen playback in one press when no menu is open.
+
 ## [0.2.3](https://github.com/Leine97/Lumora/releases/tag/v0.2.3)
 
 - On Android TV, the orange focus ring now follows the rounded search bar. The clear button gets its own circular highlight.

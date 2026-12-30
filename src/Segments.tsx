@@ -124,7 +124,7 @@ export function SkipPrompt({
   seek,
 }: {
   segments: ReturnType<typeof useSegments>;
-  video: RefObject<HTMLVideoElement>;
+  video: RefObject<Pick<HTMLVideoElement, "currentTime" | "paused" | "seeking">>;
   time: number;
   duration: number;
   hidden: boolean;

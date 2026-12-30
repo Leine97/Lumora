@@ -497,6 +497,8 @@ await new Promise((r) => debug.close(r));
 const app = spawn("src-tauri/target/release/examples/fixture.exe", [], {
   windowsHide: true,
   env: {
+    // These cases directly exercise the HTML video fallback and HLS.
+    LUMORA_TEST_WEB_VIDEO: "1",
     ...process.env,
     WEBVIEW2_USER_DATA_FOLDER: join(dir, "profile"),
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:

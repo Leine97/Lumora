@@ -2105,10 +2105,12 @@ checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
 name = "lumora"
-version = "0.2.3"
+version = "0.5.0"
 dependencies = [
  "axum",
+ "flate2",
  "libc",
+ "libloading 0.8.9",
  "reqwest 0.12.28",
  "rfd",
  "self-replace",
@@ -2121,6 +2123,8 @@ dependencies = [
  "tokio",
  "tower-http",
  "uuid",
+ "webview2-com",
+ "windows",
  "windows-sys 0.61.2",
 ]
 

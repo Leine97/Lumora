@@ -84,6 +84,7 @@ dependencies {
         val jar = bridge.tasks.named("bundleLibRuntimeToJar$variant")
         add("${variant.lowercase()}CompileOnly", files(jar))
     }
+    implementation("org.videolan.android:libvlc-all:3.7.8")
     implementation("androidx.media3:media3-session:1.6.1")
     implementation("androidx.media3:media3-exoplayer:1.6.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.6.1")

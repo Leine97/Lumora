@@ -39,6 +39,17 @@ class LumoraPlugin(private val host:Activity): Plugin(host) {
         PlaybackService.view = WeakReference(webView)
     }
 
+    @Command fun video(invoke: Invoke) {
+        val args = invoke.getArgs()
+        host.runOnUiThread {
+            try {
+                invoke.resolve((host as MainActivity).video.command(args))
+            } catch (_: Exception) {
+                invoke.reject("Video unavailable")
+            }
+        }
+    }
+
     @Command fun distribution(invoke: Invoke) {
         invoke.resolve(JSObject().apply { put("tv", BuildConfig.TELEVISION) })
     }

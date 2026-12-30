@@ -1536,3 +1536,23 @@ main > h1,
     gap: 6px;
   }
 }
+.vlcFrames {
+  display: none;
+}
+.nativeVideo video {
+  opacity: 0;
+}
+.nativeVideo:not(.texture) .vlcFrames {
+  position: absolute;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+body:has(.player.texture),
+.player.texture {
+  background: transparent;
+}
+.app:has(.player.texture) > :not(.player) {
+  visibility: hidden;
+}

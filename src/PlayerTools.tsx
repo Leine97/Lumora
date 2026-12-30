@@ -311,7 +311,7 @@ export function Captions({
   preview,
   controls,
 }: {
-  video: RefObject<HTMLVideoElement>;
+  video: RefObject<Pick<HTMLVideoElement, "currentTime" | "paused" | "seeking">>;
   track: RefObject<HTMLTrackElement | null>;
   delay: number;
   style: typeof standard;

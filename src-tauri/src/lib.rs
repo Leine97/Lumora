@@ -79,8 +79,9 @@ impl Login {
         }
         s
     }
-    fn info(&self, port: u16) -> Value {
-        json!({"server":self.server,"user":self.user,"name":self.name,"device":self.device,"media":format!("http://127.0.0.1:{port}/{}",self.secret)})
+    fn info(&self, port: u16, fixture: bool) -> Value {
+        let native = !(fixture && std::env::var_os("LUMORA_TEST_WEB_VIDEO").is_some());
+        json!({"vlc":native,"server":self.server,"user":self.user,"name":self.name,"device":self.device,"media":format!("http://127.0.0.1:{port}/{}",self.secret)})
     }
 }
 fn error(e: reqwest::Error) -> String {
@@ -202,7 +203,7 @@ async fn connect(
     } else if state.file.exists() {
         std::fs::remove_file(&state.file).map_err(|_| "Could not clear previous sign-in")?
     }
-    let info = l.info(state.port);
+    let info = l.info(state.port, state.fixture);
     *state.login.write().await = Some(l);
     Ok(info)
 }
@@ -213,7 +214,7 @@ async fn restore(state: tauri::State<'_, Shared>) -> Result<Value> {
     }
     let mut l = vault::load(&state.file).map_err(|_| "Please sign in again.")?;
     l.secret = Uuid::new_v4().simple().to_string();
-    let info = l.info(state.port);
+    let info = l.info(state.port, state.fixture);
     *state.login.write().await = Some(l);
     Ok(info)
 }
@@ -334,7 +335,8 @@ fn media_path(path: &str) -> bool {
     }
     matches!(
         bits.as_slice(),
-        ["userimage"] | ["audio", _, "stream" | "stream.mp3"]
+        ["userimage"]
+            | ["audio", _, "stream" | "stream.mp3"]
             | ["items", _, "images", _]
             | ["items", _, "images", _, _]
             | ["videos", _, _, ..]
@@ -492,6 +494,42 @@ async fn phone_screen(full: bool, awake: bool) -> Result<()> {
     let _ = (full, awake);
     Ok(())
 }
+#[cfg(windows)]
+mod vlc;
+
+#[tauri::command]
+async fn vlc_video(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, Shared>,
+    payload: Value,
+) -> Result<Value> {
+    if payload["action"] == "open" {
+        let lock = state.login.read().await;
+        let login = lock.as_ref().ok_or("Not signed in")?;
+        let base = format!("http://127.0.0.1:{}/{}/", state.port, login.secret);
+        let path = payload["url"]
+            .as_str()
+            .and_then(|u| u.strip_prefix(&base))
+            .and_then(|p| p.split('?').next())
+            .ok_or("Invalid video")?;
+        match path.split('/').collect::<Vec<_>>().as_slice() {
+            ["Videos", id, "stream"] | ["offline", id, "video"] if valid(id) => (),
+            _ => return Err("Invalid video".into()),
+        }
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(target_os = "android")]
+        {
+            let _ = window;
+            phone::call("video", payload)
+        }
+        #[cfg(windows)]
+        vlc::command(window, payload)
+    })
+    .await
+    .map_err(|_| "Video engine unavailable")?
+}
+
 #[tauri::command]
 async fn phone_audio(state: tauri::State<'_, Shared>, payload: Value) -> Result<Value> {
     #[cfg(target_os = "android")]
@@ -533,6 +571,7 @@ pub fn run_with_dir(dir: Option<PathBuf>) {
             phone_screen,
             tv_keyboard,
             phone_audio,
+            vlc_video,
             connect,
             restore,
             logout,
@@ -574,7 +613,9 @@ pub fn run_with_dir(dir: Option<PathBuf>) {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("Could not start Lumora")
+        .expect("Could not start Lumora");
+    #[cfg(windows)]
+    vlc::shutdown();
 }
 
 #[test]
@@ -588,7 +629,11 @@ fn routes_and_subfolders() {
     assert!(allowed("/MediaSegments/abc", &Method::GET));
     assert!(!allowed("/MediaSegments/abc", &Method::DELETE));
     assert!(!allowed("/Items/123", &Method::DELETE));
-    for path in ["/Sessions", "/Users", "/Users/941bb0622364419fb00653e9a716caa4"] {
+    for path in [
+        "/Sessions",
+        "/Users",
+        "/Users/941bb0622364419fb00653e9a716caa4",
+    ] {
         assert!(admin_route(path, &Method::GET));
         assert!(!allowed(path, &Method::GET));
         assert!(!admin_route(path, &Method::DELETE));
@@ -602,7 +647,10 @@ fn routes_and_subfolders() {
     assert!(!admin_route("/Sessions/abc/Playing/Stop", &Method::POST));
     assert!(!admin_route("/Sessions/../Playing/Pause", &Method::POST));
     assert!(admin_route("/Users/New", &Method::POST));
-    assert!(admin_route("/Users/941bb0622364419fb00653e9a716caa4/Policy", &Method::POST));
+    assert!(admin_route(
+        "/Users/941bb0622364419fb00653e9a716caa4/Policy",
+        &Method::POST
+    ));
     assert!(!admin_route("/Users/Me/Policy", &Method::POST));
     assert!(admin_route("/Items/abc/Refresh", &Method::POST));
     assert!(!allowed("/Items/abc/Refresh", &Method::POST));

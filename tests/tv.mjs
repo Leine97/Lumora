@@ -248,8 +248,23 @@ try {
         0.1,
     );
     assert.equal(await page.locator(".timeline input:focus").count(), 1);
+    const seek = page.locator(".timeline input");
+    const track = await seek.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        outline: style.outlineStyle,
+        fill: style.backgroundImage,
+        height: style.height,
+      };
+    });
+    assert.equal(track.outline, "none");
+    assert.match(track.fill, /linear-gradient/);
     await press("ArrowDown");
     await page.waitForSelector(".controls .mainPlay:focus");
+    assert.equal(
+      await seek.evaluate((el) => getComputedStyle(el).height),
+      track.height,
+    );
     await reach("ArrowRight", 'button[title="Subtitles"]');
     await press("Enter");
     await page.waitForSelector(".options :focus");

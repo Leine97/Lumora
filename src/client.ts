@@ -4,6 +4,7 @@ export type Session = {
   user: string;
   name: string;
   media: string;
+  vlc?: boolean;
   device: string;
   demo?: boolean;
 };

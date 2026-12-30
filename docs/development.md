@@ -1,6 +1,6 @@
 # Building Lumora on Windows
 
-Install the [Windows prerequisites for Tauri](https://v2.tauri.app/start/prerequisites/), Rust 1.92 or newer and Node.js 22.12 or newer. From the repository root, run
+Install PowerShell 7, the [Windows prerequisites for Tauri](https://v2.tauri.app/start/prerequisites/), Rust 1.92 or newer and Node.js 22.12 or newer. From the repository root, run
 
 ```sh
 npm ci
@@ -8,6 +8,8 @@ npm run tauri dev
 ```
 
 Run `npm run tauri build` for the portable executable in `src-tauri/target/release` and the installer in `src-tauri/target/release/bundle/nsis`.
+
+The x64 Windows build fetches VideoLAN.LibVLC.Windows 3.0.24 from NuGet, verifies the package hash and embeds the runtime in the executable. Android uses libvlc-all 3.7.8 from Maven Central. Neither platform needs a separate VLC installation.
 
 See the [test guide](testing.md) to check playback without a Jellyfin server.
 

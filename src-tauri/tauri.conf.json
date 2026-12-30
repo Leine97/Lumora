@@ -1,6 +1,6 @@
 {
   "productName": "Lumora",
-  "version": "0.2.3",
+  "version": "0.5.0",
   "identifier": "app.lumora.jellyfin",
   "build": {
     "frontendDist": "../dist",

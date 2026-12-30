@@ -1,6 +1,6 @@
 [package]
 name = "lumora"
-version = "0.2.3"
+version = "0.5.0"
 description = "Windows and Android player for Jellyfin"
 authors = ["Leine97"]
 license = "GPL-3.0-only"
@@ -28,6 +28,10 @@ tempfile="3"
 tower-http = { version = "0.6", features = ["fs"] }
 
 [target.'cfg(windows)'.dependencies]
+flate2="1"
+libloading="0.8"
+windows= {version="0.62", features= ["Win32_Foundation", "Win32_System_Memory"] }
+webview2-com="0.39.1"
 self-replace="1.5.1"
 rfd = "0.15"
 reqwest = { version = "0.12", features = ["json", "stream"] }

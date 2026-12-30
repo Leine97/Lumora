@@ -3,6 +3,13 @@ Copyright (C) 2026 Leine97
 https://github.com/Leine97/Lumora
 Licensed under GPL-3.0-only. See LICENSE.
 
+Lumora uses LibVLC from the VideoLAN project and its contributors.
+Windows uses VideoLAN.LibVLC.Windows 3.0.24. Android uses libvlc-all 3.7.8.
+LibVLC is licensed under LGPL 2.1 or later. Bundled modules may use the GPL.
+https://www.videolan.org/vlc/libvlc.html
+https://code.videolan.org/videolan/vlc
+https://code.videolan.org/videolan/vlc-android
+
 Lumora includes material adapted from Sonora, including Windows session storage.
 The following notice applies to that material.
 

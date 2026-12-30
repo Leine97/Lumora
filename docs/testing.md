@@ -10,6 +10,8 @@ cargo build --locked --release --features tauri/custom-protocol --manifest-path 
 node tests/windows.mjs
 ```
 
+Run `node tests/vlc.mjs` after building the frontend to test progress, pause, manual exit, automatic advance and decoder failure with simulated native events. The Rust test `vlc_decodes_sample` decodes local video with the bundled Windows engine. The Windows WebView fixture explicitly selects the browser engine for its HTML video and HLS assertions.
+
 The browser checks use the sample library at three window sizes, including the episode list and timed WebVTT subtitles. The Windows test launches a separate WebView2 profile and a mock Jellyfin server on loopback. It checks sign-in, session restore, Spotlight ordering and fallback, favorites, direct play, subtitles, HLS, progress and sign-out using local media.
 
 The Windows fixture uses FFmpeg to prepare a 360p HLS stream. It checks that changing quality preserves the paused position and that the client requests encoder cleanup. It also checks automatic recovery when direct play fails, shared skip preferences, and the audio track requested for each library. Run the tests after the frontend build finishes because Tauri embeds files from `dist`.

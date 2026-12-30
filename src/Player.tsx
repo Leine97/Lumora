@@ -1,9 +1,10 @@
+import { VlcVideo } from "./VlcVideo";
 import { tr } from "./i18n";
 import { TouchLock } from "./TouchLock";
 import { android, compact, screenMode, startFullscreen, tv } from "./android";
 import { remember, Store } from "./Downloads";
 import { useEffect, useRef, useState } from "react";
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   LockKeyhole,
@@ -137,7 +138,10 @@ export default function Player({
   isLocked.current = locked;
   const [download] = useState(() => saved.find((r) => r.item.Id === i.Id));
   const localUrl = s.media + "/offline/" + i.Id + "/";
-  const video = useRef<HTMLVideoElement>(null!),
+  const element = useRef<HTMLVideoElement>(null!),
+    canvas = useRef<HTMLCanvasElement>(null!),
+    video = useRef<HTMLVideoElement | VlcVideo>(null!),
+    [native, setNative] = useState(false),
     root = useRef<HTMLDivElement>(null!),
     [time, setTime] = useState(0),
     [hint, hintAt] = useState<{ x: number; time: number }>(),
@@ -198,6 +202,7 @@ export default function Player({
   }, [paused]);
   function toggle() {
     const v = video.current;
+    if (!v || (v instanceof VlcVideo && !v.readyState)) return;
     if (v.paused) void v.play().catch(() => {});
     else v.pause();
     wake();
@@ -243,11 +248,15 @@ export default function Player({
     muted(false);
   }
   useEffect(() => {
-    const v = video.current;
+    const v = video.current ?? element.current;
     v.volume = volume;
     v.muted = mute;
     v.playbackRate = speed;
-  }, [volume, mute, speed, loading]);
+    if (v instanceof VlcVideo) {
+      v.picture = picture;
+      v.apply();
+    }
+  }, [volume, mute, speed, loading, picture]);
   useEffect(() => {
     if (playlist) {
       auto.current = playlist[playlistIndex + 1];
@@ -327,7 +336,7 @@ export default function Player({
       switch (e.key.toLowerCase()) {
         case "escape":
           if (panel) configure(null);
-          else if (full && !tv) void fullscreen(false);
+          else if (full && !android) void fullscreen(false);
           else void leave();
           break;
         case "mediaplay":
@@ -380,8 +389,35 @@ export default function Player({
     return () => window.removeEventListener("keydown", key);
   });
   useEffect(() => {
-    const v = video.current;
-    const usingDownload = download && !force && audio === undefined && burn < 0;
+    const html = element.current;
+    const usingDownload =
+      download && !force && (audio === undefined || s.vlc) && burn < 0;
+    const engine =
+      s.vlc &&
+      !s.demo &&
+      !force &&
+      burn < 0 &&
+      (usingDownload || quality === 0 || quality === DIRECT_ONLY)
+        ? new VlcVideo(canvas.current, picture)
+        : null;
+    const v = (video.current = engine ?? html);
+    setNative(!!engine);
+    v.volume = volume;
+    v.muted = mute;
+    v.playbackRate = speed;
+    function originalFile(url: string, tracks: Track[]) {
+      if (engine)
+        engine.open(
+          url,
+          start.current,
+          hold.current,
+          tracks
+            .filter((t) => t.Type === "Audio")
+            .findIndex((t) => t.Index === selectedAudio),
+          android && retry > 0,
+        );
+      else html.src = url;
+    }
     const directOnly = quality === DIRECT_ONLY;
     let gone = false,
       started = false,
@@ -473,9 +509,49 @@ export default function Player({
       // A decoder failure already ruled out this file for this attempt.
       transcode(decodeFailed);
     }
+    // TV WebView can leave a stream pending indefinitely without a media
+    // error. Keep one deadline per stall, even across repeated waiting events.
+    let deadline: number | undefined;
+    function disarm() {
+      window.clearTimeout(deadline);
+      deadline = undefined;
+    }
+    function watchStall() {
+      if (
+        (!tv && !engine) ||
+        s.demo ||
+        gone ||
+        stopped ||
+        deadline !== undefined
+      )
+        return;
+      deadline = window.setTimeout(
+        () => {
+          deadline = undefined;
+          if (document.hidden) watchStall();
+          else if (!v.ended && (!configured || !v.paused)) {
+            if (method === "Transcode") {
+              hls?.destroy();
+              hls = undefined;
+              v.pause();
+              void release();
+            }
+            problem();
+          }
+        },
+        method === "DirectPlay" ? 10000 : 30000,
+      );
+    }
     const problem = () => {
-      if (gone || stopped) return;
-      if (usingDownload) {
+      disarm();
+      if (gone || stopped || leaving.current) return;
+      // Some Android decoders never deliver the first frame. Try software
+      // decoding once before asking Jellyfin to convert the original.
+      if (engine && android && !configured && !retry) {
+        again(1);
+        return;
+      }
+      if (usingDownload && !tv) {
         if (started) start.current = v.currentTime;
         transcode(true);
         return;
@@ -499,19 +575,27 @@ export default function Player({
       if (Number.isFinite(v.duration)) setDuration(v.duration);
       if (!configured) {
         configured = true;
-        if (start.current > 0 && start.current < v.duration)
+        if (!engine && start.current > 0 && start.current < v.duration)
           v.currentTime = start.current;
         if (hold.current) {
+          disarm();
           pause(true);
           wait(false);
           return;
         }
-        void v.play().catch(() => {
-          if (!gone) wait(false);
+        void v.play().catch((err) => {
+          if (gone) return;
+          if (tv && err?.name === "NotSupportedError") problem();
+          else if (!tv || v.paused) {
+            disarm();
+            wait(false);
+          }
         });
       }
     };
+    v.onplay = watchStall;
     v.onplaying = () => {
+      disarm();
       wait(false);
       pause(false);
       if (!started) {
@@ -519,9 +603,13 @@ export default function Player({
         report("");
       } else report("Progress");
     };
-    v.onwaiting = () => wait(true);
+    v.onwaiting = () => {
+      wait(true);
+      if (!v.paused) watchStall();
+    };
     v.oncanplay = () => wait(false);
     v.onpause = () => {
+      disarm();
       pause(true);
       if (!v.ended) report("Progress");
     };
@@ -543,6 +631,23 @@ export default function Player({
     };
     v.onerror = problem;
     async function load() {
+      // Android shows a first-use system overlay while rotating into immersive
+      // mode. Let the window settle before attaching a native video surface.
+      if (engine && android && !tv && full && !localStorage.immersiveReady) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1400));
+        while (
+          !gone &&
+          !(
+            await invoke<{ focused: boolean }>("vlc_video", {
+              payload: { action: "focus" },
+            })
+          ).focused
+        ) {
+          await new Promise((resolve) => window.setTimeout(resolve, 150));
+        }
+        if (gone) return;
+        localStorage.immersiveReady = "1";
+      }
       if (s.demo) {
         mode("Sample preview");
         media({
@@ -558,7 +663,7 @@ export default function Player({
             },
           ],
         });
-        v.src = "/art/preview" + i.clip + ".mp4";
+        html.src = "/art/preview" + i.clip + ".mp4";
         return;
       }
       if (usingDownload && download) {
@@ -566,7 +671,7 @@ export default function Player({
         sourceId = i.Id;
         session = crypto.randomUUID().replaceAll("-", "");
         const tracks = download.item.MediaStreams || [];
-        selectedAudio =
+        selectedAudio ??=
           tracks.find((t) => t.Type === "Audio" && t.IsDefault)?.Index ??
           tracks.find((t) => t.Type === "Audio")?.Index;
         media({
@@ -579,11 +684,12 @@ export default function Player({
               t.Type !== "Subtitle" || download.subtitles.includes(t.Index),
           ),
         });
-        v.src = localUrl + "video";
+        watchStall();
+        originalFile(localUrl + "video", tracks);
         return;
       }
-      // Burned-in subtitles and non-default audio need server processing.
-      if (directOnly && (burn >= 0 || audio !== undefined)) {
+      // The browser needs server processing for non-default audio.
+      if (directOnly && (burn >= 0 || (!engine && audio !== undefined))) {
         fallback();
         return;
       }
@@ -594,7 +700,7 @@ export default function Player({
           : 120000000;
       const height = qualities.find((q) => q.value === quality)?.height;
       const encode = !directOnly && (force || quality !== 0 || burn >= 0);
-      const direct = !encode && audio === undefined;
+      const direct = !encode && (!!engine || audio === undefined);
       if (audio === undefined)
         languageOrder.current ??= preferredLanguages(s, i);
       const info = await api<Info>(
@@ -608,11 +714,12 @@ export default function Player({
             ...profile,
             MaxStreamingBitrate: bitrate,
             MaxStaticBitrate: bitrate,
-            DirectPlayProfiles: directOnly
-              ? [{ Type: "Video" }]
-              : direct
-                ? profile.DirectPlayProfiles
-                : [],
+            DirectPlayProfiles:
+              directOnly || engine
+                ? [{ Type: "Video" }]
+                : direct
+                  ? profile.DirectPlayProfiles
+                  : [],
             TranscodingProfiles: directOnly ? [] : profile.TranscodingProfiles,
             CodecProfiles: height
               ? [
@@ -646,6 +753,10 @@ export default function Player({
       if (gone) return;
       const original =
         direct && info.MediaSources?.find((m) => m.SupportsDirectPlay);
+      if (engine && !original && !directOnly) {
+        transcode(true);
+        return;
+      }
       if (directOnly && !original) {
         fallback();
         return;
@@ -668,6 +779,7 @@ export default function Player({
           tracks.find((t) => t.Type === "Audio" && t.IsDefault) ??
           tracks.find((t) => t.Type === "Audio");
         if (
+          !engine &&
           match &&
           match.Index !==
             (original ? fileDefault?.Index : src.DefaultAudioStreamIndex)
@@ -684,17 +796,20 @@ export default function Player({
       media({ ...src, DefaultAudioStreamIndex: selectedAudio });
       if (src.SupportsDirectPlay && direct) {
         mode("Direct play");
-        v.src =
+        watchStall();
+        originalFile(
           s.media +
-          "/Videos/" +
-          i.Id +
-          "/stream?" +
-          query({
-            static: true,
-            mediaSourceId: sourceId,
-            deviceId: s.device,
-            playSessionId: session,
-          });
+            "/Videos/" +
+            i.Id +
+            "/stream?" +
+            query({
+              static: true,
+              mediaSourceId: sourceId,
+              deviceId: s.device,
+              playSessionId: session,
+            }),
+          src.MediaStreams || [],
+        );
         return;
       }
       if (!src.TranscodingUrl)
@@ -724,17 +839,20 @@ export default function Player({
       const local = s.media + path + url.search;
       const Hls = (await import("hls.js")).default;
       if (gone) return;
+      watchStall();
       if (Hls.isSupported()) {
         hls = new Hls({ maxBufferLength: 35, backBufferLength: 15 });
         hls.on(Hls.Events.ERROR, (_, data) => {
           if (data.fatal) problem();
         });
         hls.loadSource(local);
-        hls.attachMedia(v);
-      } else if (v.canPlayType("application/vnd.apple.mpegurl")) v.src = local;
+        hls.attachMedia(html);
+      } else if (html.canPlayType("application/vnd.apple.mpegurl"))
+        html.src = local;
       else throw "HLS is unavailable on this device.";
     }
     load().catch((e) => {
+      disarm();
       if (!s.demo && directOnly) {
         fallback();
         return;
@@ -750,8 +868,10 @@ export default function Player({
     });
     return () => {
       gone = true;
+      disarm();
       report("Stopped");
-      v.onloadedmetadata =
+      v.onplay =
+        v.onloadedmetadata =
         v.oncanplay =
         v.onpause =
         v.onplaying =
@@ -763,9 +883,18 @@ export default function Player({
           null;
       hls?.destroy();
       void release();
-      v.pause();
-      v.removeAttribute("src");
-      v.load();
+      if (engine) {
+        engine.dispose();
+        if (html.srcObject instanceof MediaStream) {
+          html.srcObject.getTracks().forEach((t) => t.stop());
+          html.srcObject = null;
+          html.onloadedmetadata = null;
+        }
+      } else {
+        html.pause();
+        html.removeAttribute("src");
+        html.load();
+      }
     };
   }, [audio, force, retry, quality, burn]);
   const [syncError, setSyncError] = useState(""),
@@ -798,6 +927,7 @@ export default function Player({
       className={
         "player " +
         (controls ? "show" : "") +
+        (native ? (android ? " nativeVideo texture" : " nativeVideo") : "") +
         (android && full ? " immersive" : "")
       }
       ref={root}
@@ -805,7 +935,7 @@ export default function Player({
         if (!compact()) wake();
       }}
       onPointerDown={(e) => {
-        if (compact() && e.target !== video.current) wake();
+        if (compact() && e.target !== element.current) wake();
       }}
     >
       {locked && (
@@ -818,8 +948,13 @@ export default function Player({
         />
       )}
       <ToneCurve picture={picture} />
+      <canvas
+        ref={canvas}
+        className="vlcFrames"
+        style={{ filter: pictureFilter(picture) }}
+      />
       <video
-        ref={video}
+        ref={element}
         style={{
           filter: pictureFilter(picture),
         }}
@@ -1087,6 +1222,13 @@ export default function Player({
           <span>{clock(time)}</span>
           <input
             aria-label={tr("Seek")}
+            style={
+              tv
+                ? {
+                    backgroundImage: `linear-gradient(to right, var(--accent) ${(time / (duration || 1)) * 100}%, transparent 0)`,
+                  }
+                : undefined
+            }
             onMouseMove={(e) => {
               const el = e.currentTarget,
                 rect = el.getBoundingClientRect();
@@ -1192,14 +1334,25 @@ export default function Player({
           >
             <Settings2 />
           </button>
-          {!tv && document.pictureInPictureEnabled && (
+          {!tv && !(native && android) && document.pictureInPictureEnabled && (
             <button
               title={tr("Picture in picture")}
               onClick={() => {
+                if (native && !element.current.srcObject) {
+                  const pip = element.current;
+                  pip.srcObject = canvas.current.captureStream();
+                  pip.muted = true;
+                  pip.onloadedmetadata = () => {
+                    pip.onloadedmetadata = null;
+                    void pip.requestPictureInPicture().catch(() => {});
+                  };
+                  void pip.play().catch(() => {});
+                  return;
+                }
                 void (
                   document.pictureInPictureElement
                     ? document.exitPictureInPicture()
-                    : video.current.requestPictureInPicture()
+                    : element.current.requestPictureInPicture()
                 ).catch(() => {});
               }}
             >

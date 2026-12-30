@@ -14,6 +14,12 @@ import androidx.core.view.WindowInsetsCompat
 import java.lang.ref.WeakReference
 
 class MainActivity : TauriActivity() {
+    val video = NativeVideo(this)
+    override fun onDestroy() {
+        video.close()
+        super.onDestroy()
+    }
+
     private val television = BuildConfig.TELEVISION
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
