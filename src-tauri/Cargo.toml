@@ -1,6 +1,6 @@
 [package]
 name = "lumora"
-version = "0.5.2"
+version = "0.5.3"
 description = "Windows and Android player for Jellyfin"
 authors = ["Leine97"]
 license = "GPL-3.0-only"
@@ -35,7 +35,7 @@ webview2-com="0.39.1"
 self-replace="1.5.1"
 rfd = "0.15"
 reqwest = { version = "0.12", features = ["json", "stream"] }
-windows-sys = { version = "0.61", features = ["Win32_Security_Cryptography", "Win32_Foundation", "Win32_Storage_FileSystem"] }
+windows-sys = { version = "0.61", features = ["Win32_Security_Cryptography", "Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Power"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }

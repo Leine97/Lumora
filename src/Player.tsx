@@ -627,6 +627,7 @@ export default function Player({
       }
     };
     v.onended = () => {
+      pause(true);
       report("Stopped");
       if (auto.current && localStorage.auto !== "off") void leave(auto.current);
       else if (!isLocked.current) void leave();
@@ -910,11 +911,20 @@ export default function Player({
   const audios = source?.MediaStreams?.filter((t) => t.Type === "Audio") || [],
     subs = source?.MediaStreams?.filter((t) => t.Type === "Subtitle") || [];
   useEffect(() => {
-    if (!android) return;
-    void screenMode(full, !paused);
-  }, [full, paused]);
+    if (isTauri()) void screenMode(full, !paused && !error);
+  }, [full, paused, error]);
   useEffect(() => {
-    if (!android) return;
+    if (!isTauri()) return;
+    if (!android) {
+      const release = () => {
+        void screenMode(false, false);
+      };
+      window.addEventListener("pagehide", release);
+      return () => {
+        window.removeEventListener("pagehide", release);
+        release();
+      };
+    }
     const background = () => {
       if (document.hidden) video.current?.pause();
     };

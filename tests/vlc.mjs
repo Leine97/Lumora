@@ -47,10 +47,15 @@ try {
       window.log = [];
       window.statusVlc = { state: 3, time: 4, duration: 15, video: true };
       window.isTauri = true;
+      window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
       window.__TAURI_INTERNALS__ = {
         metadata: { currentWindow: { label: "main" } },
         transformCallback: () => 1,
         invoke: async (cmd, args) => {
+          if (cmd === "video_screen") {
+            window.awake = args.awake;
+            return null;
+          }
           if (cmd === "restore")
             return {
               name: "Test",
@@ -152,7 +157,17 @@ try {
       await page.waitForFunction(() =>
         window.log.some((x) => x.action === "output" && x.output === ""),
       );
-      console.log("LibVLC Windows output and unplug passed");
+      await page.waitForFunction(() => window.awake === true);
+      await page.keyboard.press("Space");
+      await page.waitForFunction(() => window.awake === false);
+      await page.keyboard.press("Space");
+      await page.waitForFunction(() => window.awake === true);
+      await page.keyboard.press("Escape");
+      await page.locator(".player").waitFor({ state: "detached" });
+      await page.waitForFunction(() => window.awake === false);
+      console.log(
+        "LibVLC Windows output, unplug and display wake on play, pause, resume and exit passed",
+      );
       await page.close();
       continue;
     }

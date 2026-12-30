@@ -6,7 +6,7 @@ export const compact = () =>
 export const startFullscreen = () =>
   tv || localStorage.full === "true" || (android && localStorage.full == null);
 export const screenMode = (full: boolean, awake: boolean) =>
-  invoke<void>("phone_screen", { full, awake });
+  invoke<void>("video_screen", { full, awake });
 declare global {
   interface Window {
     lumoraBack?: () => boolean;

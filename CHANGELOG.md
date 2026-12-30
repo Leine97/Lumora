@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.5.3](https://github.com/Leine97/Lumora/releases/tag/v0.5.3)
+
+- On Windows, Lumora keeps the display awake while video is playing and restores normal sleep behavior when you pause or close the player.
+
 ## [0.5.2](https://github.com/Leine97/Lumora/releases/tag/v0.5.2)
 
 - Choose your speakers or headphones in Playback settings on Windows.

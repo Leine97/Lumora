@@ -486,13 +486,52 @@ async fn tv_keyboard(payload: Value) -> Result<Value> {
         Err("Android TV only".into())
     }
 }
+#[cfg(target_os = "android")]
 #[tauri::command]
-async fn phone_screen(full: bool, awake: bool) -> Result<()> {
-    #[cfg(target_os = "android")]
+async fn video_screen(full: bool, awake: bool) -> Result<()> {
     phone::call("screen", json!({"full":full,"awake":awake}))?;
-    #[cfg(windows)]
-    let _ = (full, awake);
     Ok(())
+}
+
+#[cfg(windows)]
+fn video_power(awake: bool) -> u32 {
+    use windows_sys::Win32::System::Power::{
+        ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED, SetThreadExecutionState,
+    };
+    let flags = if awake {
+        ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED
+    } else {
+        ES_CONTINUOUS
+    };
+    unsafe { SetThreadExecutionState(flags) }
+}
+
+#[cfg(windows)]
+#[tauri::command]
+fn video_screen(window: tauri::WebviewWindow, awake: bool) -> Result<()> {
+    // Execution state belongs to a thread. Set and clear it on the same
+    // long-lived UI thread, never on an arbitrary async runtime worker.
+    window
+        .run_on_main_thread(move || {
+            if video_power(awake) == 0 {
+                eprintln!("Windows could not update the video power request");
+            }
+        })
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn video_power_releases_display_and_system() {
+    use windows_sys::Win32::System::Power::{ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED};
+    std::thread::spawn(|| {
+        let mask = ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED;
+        assert_ne!(video_power(true), 0);
+        assert_eq!(video_power(false) & mask, mask);
+        assert_eq!(video_power(false) & mask, 0);
+    })
+    .join()
+    .unwrap();
 }
 #[cfg(windows)]
 mod vlc;
@@ -568,7 +607,7 @@ pub fn run_with_dir(dir: Option<PathBuf>) {
     let builder = builder.plugin(phone::plugin());
     builder
         .invoke_handler(tauri::generate_handler![
-            phone_screen,
+            video_screen,
             tv_keyboard,
             phone_audio,
             vlc_video,
