@@ -1,3 +1,9 @@
+import { type Room, participants } from "./SyncPlay";
+import { useCrop } from "./framing";
+import { SubtitleSearch } from "./Discovery";
+import { ChapterList, SeekPreview, NextCard, usePreviewData } from "./Previews";
+import { GalleryHorizontalEnd } from "lucide-react";
+import { readSound, videoAudio } from "./Sound";
 import { connectOutput } from "./OutputSetting";
 import { VlcVideo } from "./VlcVideo";
 import { tr } from "./i18n";
@@ -9,6 +15,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   LockKeyhole,
+  Search,
   ArrowLeft,
   Captions as CC,
   ListVideo,
@@ -60,7 +67,7 @@ import {
 import { useSegments, SkipPrompt } from "./Segments";
 import { audioMatch, preferredLanguages } from "./AudioPreferences";
 import "./player.css";
-type Panel = "episodes" | "subtitles" | "playback" | null;
+type Panel = "find" | "chapters" | "episodes" | "subtitles" | "playback" | null;
 type Source = {
   Id: string;
   Container: string;
@@ -108,6 +115,11 @@ function scrollToPlaying(el: HTMLDivElement | null) {
   el?.scrollIntoView({ block: "nearest" });
 }
 type Props = EpisodeActions & {
+  room?: Room;
+  sleep: number;
+  setSleep: (n: number) => void;
+  subtitlesAllowed: boolean;
+  downloads: Store;
   saved: Store["catalog"]["list"];
   s: Session;
   locked: boolean;
@@ -124,6 +136,11 @@ export default function Player({
   locked,
   lock,
   entry: i,
+  room,
+  sleep,
+  setSleep,
+  subtitlesAllowed,
+  downloads,
   playlist,
   saved,
   data,
@@ -155,6 +172,10 @@ export default function Player({
     [panel, configure] = useState<Panel>(null),
     [episodes, setEpisodes] = useState<Item[]>([]),
     [quality, setQuality] = useState(+(localStorage.quality || 0)),
+    [sound, setSound] = useState(readSound),
+    [sync, setSync] = useState(+(localStorage.audioDelay || 0)),
+    [framing, frame] = useState(0),
+    [soundRevision, restartSound] = useState(0),
     [picture, setPicture] = useState(readPicture),
     segments = useSegments(s, i.Id),
     [look, style] = useState(readStyle),
@@ -162,25 +183,145 @@ export default function Player({
     [subError, subFail] = useState(false),
     [burn, setBurn] = useState(-1),
     track = useRef<HTMLTrackElement>(null),
-    hold = useRef(false),
+    hold = useRef(!!room),
     [up, setNext] = useState<Item>(),
     [audio, setAudio] = useState<number>(),
     languageOrder = useRef<Promise<string[]> | null>(null),
     [subtitle, setSub] = useState(-1),
     [source, media] = useState<Source>(),
     [force, transcode] = useState(false),
-    [speed, rate] = useState(+(localStorage.speed || 1)),
+    [speed, rate] = useState(room ? 1 : +(localStorage.speed || 1)),
     [volume, setVolume] = useState(android ? 1 : +(localStorage.volume ?? 0.8)),
     [mute, muted] = useState(false),
     [method, mode] = useState(""),
     [retry, again] = useState(0);
-  const start = useRef(restart ? 0 : position(i)),
+  const start = useRef(room ? room.start : restart ? 0 : position(i)),
     timer = useRef(0),
     finish = useRef<() => Promise<void>>(async () => {}),
     auto = useRef<Item | undefined>(undefined),
     leaving = useRef(false),
     serial = useRef(Promise.resolve());
+  const effects = useRef<ReturnType<typeof videoAudio> | null>(null);
+  useEffect(() => {
+    if (native) return;
+    if (
+      !effects.current &&
+      (sound.dialogue || sound.night || sync > 0) &&
+      typeof AudioContext !== "undefined"
+    ) {
+      try {
+        effects.current = videoAudio(element.current);
+      } catch {
+        return;
+      }
+    }
+    effects.current?.apply(sound);
+    effects.current?.delay(sync);
+  }, [native, sound, sync]);
+  const sleepRef = useRef(sleep);
+  sleepRef.current = sleep;
+  useEffect(() => {
+    if (sleep <= 0) return;
+    const id = setTimeout(
+      () => {
+        hold.current = true;
+        if (room) room.browse();
+        else video.current?.pause();
+        setSleep(0);
+        wake();
+      },
+      Math.max(0, sleep - Date.now()),
+    );
+    return () => clearTimeout(id);
+  }, [sleep]);
+  useEffect(
+    () => () => {
+      effects.current?.close();
+      effects.current = null;
+    },
+    [],
+  );
+  const previews = usePreviewData(s, i, source?.Id, download?.item);
+  const [dismissed, dismiss] = useState(false);
+  const skipAuto = useRef(false);
+  const [drag, dragTo] = useState<number>();
+  const seekBar = useRef<HTMLInputElement>(null);
+  const hintTimer = useRef(0);
+  useEffect(() => () => clearTimeout(hintTimer.current), []);
+  const remaining = Math.max(0, duration - time) / speed;
+  const countdown = Math.min(15, (duration * 0.3) / speed);
+  const showNext =
+    !room &&
+    !!up &&
+    !playlist &&
+    !panel &&
+    !locked &&
+    !dismissed &&
+    sleep !== -1 &&
+    !error &&
+    !loading &&
+    localStorage.auto !== "off" &&
+    time > 0 &&
+    remaining > 0 &&
+    remaining <= countdown;
+  function cancelNext() {
+    skipAuto.current = true;
+    dismiss(true);
+  }
+  useEffect(
+    () => () => {
+      const d = store.current;
+      if (
+        completed.current &&
+        download?.item.smartDownload &&
+        d.ahead &&
+        d.clean
+      )
+        window.setTimeout(() => void d.remove(i.Id).catch(d.warn), 750);
+    },
+    [],
+  );
   const skip = +(localStorage.skip || 10);
+  const queued = useRef(false);
+  const completed = useRef(false);
+  const store = useRef(downloads);
+  store.current = downloads;
+  useEffect(() => {
+    if (
+      paused ||
+      loading ||
+      error ||
+      queued.current ||
+      playlist ||
+      s.demo ||
+      !downloads.ahead ||
+      !downloads.catalog.folder ||
+      !i.SeriesId ||
+      !episodes.length
+    )
+      return;
+    const index = episodes.findIndex((ep) => ep.Id === i.Id);
+    if (index < 0) return;
+    const id = setTimeout(() => {
+      if (!navigator.onLine || !store.current.ahead) return;
+      queued.current = true;
+      store.current.add(
+        episodes
+          .slice(index + 1)
+          .filter((ep) => ep.Type === "Episode" && !data(ep).UserData?.Played)
+          .slice(0, store.current.ahead)
+          .map((ep) => ({ ...ep, smartDownload: true })),
+      );
+    }, 8000);
+    return () => clearTimeout(id);
+  }, [
+    paused,
+    loading,
+    error,
+    episodes,
+    downloads.ahead,
+    downloads.catalog.folder,
+  ]);
   function switchStream() {
     const v = video.current;
     if (v.readyState && !v.error) {
@@ -204,6 +345,16 @@ export default function Player({
   function toggle() {
     const v = video.current;
     if (!v || (v instanceof VlcVideo && !v.readyState)) return;
+    if (room) {
+      // Unpause while Jellyfin is waiting explicitly skips unready clients.
+      if (room.waitingForGroup) {
+        wake();
+        return;
+      }
+      room.send(v.paused ? "Unpause" : "Pause");
+      wake();
+      return;
+    }
     if (v.paused) void v.play().catch(() => {});
     else v.pause();
     wake();
@@ -218,8 +369,13 @@ export default function Player({
     fs(on);
   }
   async function leave(to?: Item) {
+    if (room && to) {
+      await room.play(to, true);
+      return;
+    }
     if (leaving.current) return;
     leaving.current = true;
+    room?.browse();
     const done = finish.current();
     if (
       !to &&
@@ -238,8 +394,24 @@ export default function Player({
   }
   function seek(n: number) {
     const v = video.current;
+    if (room) {
+      room.send("Seek", {
+        PositionTicks: Math.round(
+          Math.max(0, Math.min(v.duration || duration, n)) * ticks,
+        ),
+      });
+      wake();
+      return;
+    }
     if (v.readyState)
       v.currentTime = Math.max(0, Math.min(v.duration || duration, n));
+    if (tv && seekBar.current && duration > 0) {
+      const el = seekBar.current;
+      const t = Math.max(0, Math.min(duration, n));
+      hintAt({ time: t, x: el.offsetLeft + (el.offsetWidth * t) / duration });
+      clearTimeout(hintTimer.current);
+      hintTimer.current = window.setTimeout(() => hintAt(undefined), 1400);
+    }
     wake();
   }
   function volumeTo(n: number) {
@@ -255,9 +427,11 @@ export default function Player({
     v.playbackRate = speed;
     if (v instanceof VlcVideo) {
       v.picture = picture;
+      v.audioDelay = sync;
+      v.framing = framing;
       v.apply();
     }
-  }, [volume, mute, speed, loading, picture]);
+  }, [volume, mute, speed, loading, picture, sync, framing, native]);
   useEffect(() => {
     if (playlist) {
       auto.current = playlist[playlistIndex + 1];
@@ -337,6 +511,7 @@ export default function Player({
       switch (e.key.toLowerCase()) {
         case "escape":
           if (panel) configure(null);
+          else if (showNext) cancelNext();
           else if (full && !android) void fullscreen(false);
           else void leave();
           break;
@@ -402,7 +577,12 @@ export default function Player({
         ? new VlcVideo(canvas.current, picture)
         : null;
     const v = (video.current = engine ?? html);
+    const unbind = room?.bind(v, () => void leave());
     const output = android || engine ? null : connectOutput(html);
+    if (engine) {
+      engine.audioDelay = sync;
+      engine.framing = framing;
+    }
     setNative(!!engine);
     v.volume = volume;
     v.muted = mute;
@@ -573,12 +753,16 @@ export default function Player({
       }
     };
     v.onloadedmetadata = () => {
-      v.playbackRate = +(localStorage.speed || 1);
+      v.playbackRate = room ? 1 : +(localStorage.speed || 1);
       if (Number.isFinite(v.duration)) setDuration(v.duration);
       if (!configured) {
         configured = true;
         if (!engine && start.current > 0 && start.current < v.duration)
           v.currentTime = start.current;
+        if (room) {
+          if (engine || v.readyState >= 3) room.ready(v);
+          hold.current = true;
+        }
         if (hold.current) {
           disarm();
           pause(true);
@@ -606,10 +790,14 @@ export default function Player({
       } else report("Progress");
     };
     v.onwaiting = () => {
+      room?.waiting(v);
       wait(true);
       if (!v.paused) watchStall();
     };
-    v.oncanplay = () => wait(false);
+    v.oncanplay = () => {
+      wait(false);
+      room?.resume(v);
+    };
     v.onpause = () => {
       disarm();
       pause(true);
@@ -620,6 +808,7 @@ export default function Player({
       report("Progress");
     };
     v.ontimeupdate = () => {
+      room?.check(v);
       setTime(v.currentTime);
       if (started && Date.now() - last > 10000) {
         last = Date.now();
@@ -627,9 +816,21 @@ export default function Player({
       }
     };
     v.onended = () => {
+      completed.current = true;
       pause(true);
       report("Stopped");
-      if (auto.current && localStorage.auto !== "off") void leave(auto.current);
+      if (room) {
+        room.next();
+        return;
+      }
+      if (
+        sleepRef.current !== -1 &&
+        (!sleepRef.current || sleepRef.current > Date.now()) &&
+        auto.current &&
+        !skipAuto.current &&
+        localStorage.auto !== "off"
+      )
+        void leave(auto.current);
       else if (!isLocked.current) void leave();
     };
     v.onerror = problem;
@@ -873,6 +1074,7 @@ export default function Player({
     });
     return () => {
       gone = true;
+      unbind?.();
       output?.release();
       disarm();
       report("Stopped");
@@ -902,7 +1104,7 @@ export default function Player({
         html.load();
       }
     };
-  }, [audio, force, retry, quality, burn]);
+  }, [audio, force, retry, quality, burn, soundRevision]);
   const [syncError, setSyncError] = useState(""),
     subRef = useRef(-1);
   useEffect(() => {
@@ -934,9 +1136,29 @@ export default function Player({
       if (!advancing.current) void screenMode(false, false);
     };
   }, []);
+  const crop = useCrop(
+    framing === -2 && !(android && native),
+    native,
+    element,
+    canvas,
+  );
+  const frameStyle = {
+    objectFit: framing < 0 ? ("cover" as const) : ("contain" as const),
+    transform:
+      framing > 0
+        ? "scale(" + framing / 100 + ")"
+        : crop > 1
+          ? "scale(" + crop + ")"
+          : undefined,
+  };
   const controls =
     !locked &&
-    (visible || (paused && !compact()) || panel || !!error || loading);
+    (visible ||
+      drag !== undefined ||
+      (paused && !compact()) ||
+      panel ||
+      !!error ||
+      loading);
   return (
     <div
       className={
@@ -966,12 +1188,13 @@ export default function Player({
       <canvas
         ref={canvas}
         className="vlcFrames"
-        style={{ filter: pictureFilter(picture) }}
+        style={{ filter: pictureFilter(picture), ...frameStyle }}
       />
       <video
         ref={element}
         style={{
           filter: pictureFilter(picture),
+          ...frameStyle,
         }}
         crossOrigin="anonymous"
         poster={download?.cover ? localUrl + "cover" : art(s, i, true, true)}
@@ -1046,12 +1269,47 @@ export default function Player({
             <LockKeyhole />
           </button>
         )}
+        {room && (
+          <span className="groupLabel">
+            {room.group?.GroupName} · {room.group && participants(room.group)}
+          </span>
+        )}
         {syncError && (
           <span role="status" title={tr(syncError)}>
             {tr("Couldn’t sync watch progress")}
           </span>
         )}
       </div>
+      {room?.waitingForGroup &&
+        paused &&
+        !loading &&
+        !error &&
+        !panel &&
+        !locked && (
+          <div className="syncWait" role="status">
+            <strong>{tr("Waiting for other players…")}</strong>
+            {room.delayed && (
+              <>
+                <span>
+                  {tr(
+                    "Check the other device or reload the video for everyone.",
+                  )}
+                </span>
+                <div>
+                  <button className="primary" onClick={() => room.retryQueue()}>
+                    {tr("Retry together")}
+                  </button>
+                  <button
+                    className="secondary"
+                    onClick={() => room.send("Unpause")}
+                  >
+                    {tr("Start anyway")}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
       {loading && !error && <LoaderCircle className="spin center" />}
       {error && (
         <div className="failure">
@@ -1067,20 +1325,42 @@ export default function Player({
           </button>
         </div>
       )}
+      {showNext && up && !(hint && controls) && (
+        <NextCard
+          s={s}
+          item={up}
+          remaining={remaining}
+          countdown={countdown}
+          play={() => leave(up)}
+          cancel={cancelNext}
+        />
+      )}
       <SkipPrompt
         video={video}
         segments={segments}
         time={time}
         duration={duration}
         ready={!error && !loading}
-        hidden={!!panel}
+        together={!!room}
+        hidden={!!panel || showNext || locked || !!hint}
         seek={seek}
       />
       {panel === "playback" && (
         <PlaybackMenu
+          sync={native ? sync : Math.max(0, sync)}
+          native={native}
+          setSync={(n) => {
+            localStorage.audioDelay = String(n);
+            setSync(n);
+          }}
+          sleep={sleep}
+          setSleep={setSleep}
+          framing={framing}
+          frame={frame}
           close={() => configure(null)}
           demo={s.demo || method === "Downloaded · Original"}
           method={method}
+          together={!!room}
           speed={speed}
           rate={(n) => {
             localStorage.speed = String(n);
@@ -1100,6 +1380,13 @@ export default function Player({
             setAudio(n);
           }}
           picture={picture}
+          setSound={(value) => {
+            if (native) {
+              switchStream();
+              restartSound((n) => n + 1);
+            }
+            setSound(value);
+          }}
           setPicture={setPicture}
           segments={segments}
         />
@@ -1107,15 +1394,55 @@ export default function Player({
       {panel && panel !== "playback" && (
         <section className={"options " + panel} aria-label={panel}>
           <h3>
-            {panel === "episodes"
-              ? playlist
-                ? "Playlist"
-                : tr("Episodes")
-              : tr("Subtitles")}
+            {panel === "find"
+              ? tr("Find subtitles")
+              : panel === "chapters"
+                ? tr("Chapters")
+                : panel === "episodes"
+                  ? playlist
+                    ? "Playlist"
+                    : tr("Episodes")
+                  : tr("Subtitles")}
+            {panel === "subtitles" &&
+              subtitlesAllowed &&
+              !s.demo &&
+              method !== "Downloaded · Original" && (
+                <button
+                  className="findSubs"
+                  title={tr("Find subtitles")}
+                  aria-label={tr("Find subtitles")}
+                  onClick={() => configure("find")}
+                >
+                  <Search />
+                  {tr("Find subtitles")}
+                </button>
+              )}
             <button title={tr("Close options")} onClick={() => configure(null)}>
               <X />
             </button>
           </h3>
+          {panel === "find" && (
+            <SubtitleSearch
+              s={s}
+              item={i}
+              done={() => {
+                switchStream();
+                setBurn(-1);
+                restartSound((n) => n + 1);
+                configure("subtitles");
+              }}
+            />
+          )}
+          {panel === "chapters" && (
+            <ChapterList
+              d={previews}
+              time={time}
+              choose={(t) => {
+                seek(t);
+                open(null);
+              }}
+            />
+          )}
           {panel === "episodes" &&
             (playlist ? (
               <div className="queueList">
@@ -1229,13 +1556,10 @@ export default function Player({
       )}
       <div className="bottom">
         <div className="timeline">
-          {hint && (
-            <span className="seekHint" style={{ left: hint.x }}>
-              {clock(hint.time)}
-            </span>
-          )}
+          {hint && !panel && <SeekPreview d={previews} {...hint} />}
           <span>{clock(time)}</span>
           <input
+            ref={seekBar}
             aria-label={tr("Seek")}
             style={
               tv
@@ -1244,7 +1568,20 @@ export default function Player({
                   }
                 : undefined
             }
-            onMouseMove={(e) => {
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              dragTo(time);
+            }}
+            onPointerUp={(e) => {
+              if (drag !== undefined) seek(+e.currentTarget.value);
+              dragTo(undefined);
+              hintAt(undefined);
+            }}
+            onPointerCancel={() => {
+              dragTo(undefined);
+              hintAt(undefined);
+            }}
+            onPointerMove={(e) => {
               const el = e.currentTarget,
                 rect = el.getBoundingClientRect();
               const x = e.clientX - rect.left;
@@ -1255,13 +1592,26 @@ export default function Player({
                   Math.min(1, Math.max(0, (x - 8) / (rect.width - 16))),
               });
             }}
-            onMouseLeave={() => hintAt(undefined)}
+            onPointerLeave={() => {
+              if (drag === undefined) hintAt(undefined);
+            }}
             type="range"
             min="0"
             max={duration || 1}
             step=".1"
-            value={time}
-            onChange={(e) => seek(+e.target.value)}
+            value={drag ?? time}
+            onChange={(e) => {
+              const el = e.currentTarget,
+                t = +el.value;
+              if (drag === undefined) seek(t);
+              else {
+                dragTo(t);
+                hintAt({
+                  time: t,
+                  x: el.offsetLeft + (el.offsetWidth * t) / (duration || 1),
+                });
+              }
+            }}
           />
           <span>{clock(duration)}</span>
         </div>
@@ -1323,6 +1673,15 @@ export default function Player({
             >
               <SkipForward />{" "}
               <span>{playlist ? tr("Next video") : tr("Next episode")}</span>
+            </button>
+          )}
+          {previews.chapters.length > 0 && (
+            <button
+              title={tr("Chapters")}
+              aria-pressed={panel === "chapters"}
+              onClick={() => open("chapters")}
+            >
+              <GalleryHorizontalEnd />
             </button>
           )}
           {(playlist || i.SeriesId) && (

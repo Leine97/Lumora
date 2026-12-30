@@ -1,6 +1,7 @@
 mod downloads;
 #[cfg(target_os = "android")]
 mod phone;
+mod syncplay;
 mod updates;
 #[cfg(windows)]
 mod vault;
@@ -33,9 +34,11 @@ struct Login {
     secret: String,
 }
 struct Backend {
+    sync: syncplay::Connection,
     fixture: bool,
     job: downloads::Job,
     http: Client,
+    subtitle_search: Client,
     login: RwLock<Option<Login>>,
     file: PathBuf,
     port: u16,
@@ -126,6 +129,35 @@ fn allowed(path: &str, method: &Method) -> bool {
             "hide",
             id,
         ] => valid(id) && method == Method::POST,
+        ["JellyfinEnhanced", "jellyseerr", "user-status" | "search"]
+        | ["JellyfinEnhanced", "jellyseerr", "discover", "trending"] => method == Method::GET,
+        ["JellyfinEnhanced", "jellyseerr", "tv" | "movie", id] => {
+            method == Method::GET && id.parse::<u32>().is_ok()
+        }
+        ["JellyfinEnhanced", "jellyseerr", "request"] => {
+            method == Method::POST || method == Method::GET
+        }
+        ["Items", id, "RemoteSearch", "Subtitles", key] => {
+            valid(id)
+                && ((method == Method::GET
+                    && key.len() == 3
+                    && key.bytes().all(|b| b.is_ascii_lowercase()))
+                    || (method == Method::POST
+                        && !matches!(*key, "" | "." | "..")
+                        && key.len() <= 4096
+                        && key.bytes().all(|b| {
+                            b.is_ascii_alphanumeric()
+                                || b"-_.~:".contains(&b)
+                                || b == b'='
+                                || b == b'+'
+                        })))
+        }
+        ["SyncPlay", "List"] | ["GetUtcTime"] | ["Shows", "Upcoming"] => method == Method::GET,
+        [
+            "SyncPlay",
+            "New" | "Join" | "Leave" | "SetNewQueue" | "Pause" | "Unpause" | "Seek" | "Ping"
+            | "Buffering" | "Ready" | "NextItem" | "Stop" | "SetIgnoreWait",
+        ] => method == Method::POST,
         ["Playlists"] => method == Method::POST,
         ["Playlists", id, "Items"] => {
             valid(id) && (method == Method::GET || method == Method::POST)
@@ -224,6 +256,7 @@ async fn logout(state: tauri::State<'_, Shared>) -> Result<()> {
         std::fs::remove_file(&state.file).map_err(|_| "Could not clear saved sign-in")?
     }
     downloads::cancel(&state, None).await;
+    state.sync.close().await;
     let previous = state.login.write().await.take();
     if let Some(l) = previous {
         let _ = state
@@ -278,29 +311,65 @@ async fn api(
             return Err("Administrator access required.".into());
         }
     }
-    let mut req = state
-        .http
+    // Jellyfin waits for remote subtitle providers before returning any
+    // results. The normal client's 45s read limit would cut that short.
+    let search_requests = m == Method::GET && endpoint == "/JellyfinEnhanced/jellyseerr/request";
+    let search = m == Method::GET && endpoint.contains("/RemoteSearch/Subtitles/");
+    let client = if search {
+        &state.subtitle_search
+    } else {
+        &state.http
+    };
+    let mut req = client
         .request(m, format!("{}{path}", l.server))
         .header("Authorization", l.auth())
-        .timeout(Duration::from_secs(25));
+        .timeout(Duration::from_secs(if search { 90 } else { 25 }));
     if !body.is_null() {
         req = req.json(&body)
     }
-    let r = req.send().await.map_err(error)?;
+    let request_error = |e: reqwest::Error| {
+        if search && e.is_timeout() {
+            "Subtitle search timed out. Try again later.".to_string()
+        } else {
+            error(e)
+        }
+    };
+    let r = req.send().await.map_err(request_error)?;
     if !r.status().is_success() {
         return Err(match r.status().as_u16() {
+            504 if search => "Subtitle search timed out. Try again later.".into(),
+            404|405 if endpoint.starts_with("/JellyfinEnhanced/jellyseerr/")=>"Seerr is unavailable.".into(),
             404|405 if endpoint.starts_with("/JellyfinEnhanced/")=>"Row removal requires Jellyfin Enhanced with Continue Watching / Next Up removal enabled.".into(),
             401 => "Session expired. Sign out and sign in again.".into(),
             403 => "Your account does not have permission for this action.".into(),
             n => format!("Jellyfin returned {n} for {endpoint}."),
         });
     }
-    let text = r.text().await.map_err(error)?;
+    let text = r.text().await.map_err(request_error)?;
     if text.is_empty() {
         return Ok(Value::Null);
     }
     let mut value: Value = serde_json::from_str(&strip_token(&text, &l.token))
         .map_err(|_| "Unexpected response from Jellyfin.")?;
+    if search_requests {
+        // Keep requester profiles, service credentials and server paths out of the webview.
+        let requests = value["results"]
+            .as_array()
+            .ok_or("Missing Seerr requests")?;
+        let results: Vec<_> = requests.iter().map(|r| {
+            let seasons: Vec<_> = r["seasons"].as_array().into_iter().flatten()
+                .map(|season| json!({"seasonNumber": season["seasonNumber"], "status": season["status"]}))
+                .collect();
+            let media = &r["media"];
+            json!({
+                "type": r["type"], "status": r["status"], "seasons": seasons,
+                "media": {"tmdbId": media["tmdbId"], "status": media[if r["is4k"] == true { "status4k" } else { "status" }]}
+            })
+        }).collect();
+        return Ok(
+            json!({"results": results, "pageInfo": {"results": value["pageInfo"]["results"]}}),
+        );
+    }
     if endpoint == "/MediaBarEnhanced/Config" {
         // Only expose data needed for Spotlight. Never load the plugin's scripts or trailer links.
         value
@@ -607,6 +676,8 @@ pub fn run_with_dir(dir: Option<PathBuf>) {
     let builder = builder.plugin(phone::plugin());
     builder
         .invoke_handler(tauri::generate_handler![
+            syncplay::sync_close,
+            syncplay::sync_socket,
             video_screen,
             tv_keyboard,
             phone_audio,
@@ -631,8 +702,13 @@ pub fn run_with_dir(dir: Option<PathBuf>) {
             let socket = std::net::TcpListener::bind("127.0.0.1:0")?;
             socket.set_nonblocking(true)?;
             let state = Arc::new(Backend {
+                sync: Default::default(),
                 fixture,
                 job: Default::default(),
+                subtitle_search: Client::builder()
+                    .redirect(reqwest::redirect::Policy::none())
+                    .connect_timeout(Duration::from_secs(10))
+                    .build()?,
                 http: Client::builder()
                     .redirect(reqwest::redirect::Policy::none())
                     .connect_timeout(Duration::from_secs(10))
@@ -710,6 +786,45 @@ fn routes_and_subfolders() {
     assert!(allowed("/Playlists/abc/Items", &Method::POST));
     assert!(!allowed("/Playlists/abc/Items", &Method::DELETE));
     assert!(allowed("/Artists", &Method::GET));
+    assert!(allowed("/SyncPlay/List", &Method::GET));
+    assert!(allowed("/SyncPlay/Ready", &Method::POST));
+    assert!(allowed("/SyncPlay/SetIgnoreWait", &Method::POST));
+    assert!(!allowed("/SyncPlay/Ready", &Method::GET));
+    assert!(!allowed("/SyncPlay/Kick", &Method::POST));
+    assert!(allowed("/Shows/Upcoming", &Method::GET));
+    assert!(allowed("/JellyfinEnhanced/jellyseerr/search", &Method::GET));
+    assert!(allowed(
+        "/JellyfinEnhanced/jellyseerr/request",
+        &Method::GET
+    ));
+    assert!(!allowed(
+        "/JellyfinEnhanced/jellyseerr/discover/tv/upcoming",
+        &Method::GET
+    ));
+    assert!(!allowed(
+        "/JellyfinEnhanced/jellyseerr/settings",
+        &Method::GET
+    ));
+    assert!(allowed(
+        "/JellyfinEnhanced/jellyseerr/request",
+        &Method::POST
+    ));
+    assert!(!allowed(
+        "/JellyfinEnhanced/jellyseerr/request",
+        &Method::DELETE
+    ));
+    assert!(allowed(
+        "/Items/abc/RemoteSearch/Subtitles/eng",
+        &Method::GET
+    ));
+    assert!(allowed(
+        "/Items/abc/RemoteSearch/Subtitles/abc_123",
+        &Method::POST
+    ));
+    assert!(!allowed(
+        "/Items/abc/RemoteSearch/Subtitles/..",
+        &Method::POST
+    ));
     let l = Login {
         server: "https://example.org/jellyfin".into(),
         user: "fake".into(),

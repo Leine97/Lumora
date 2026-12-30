@@ -1,3 +1,4 @@
+import { SoundSettings, Sound } from "./Sound";
 import { tr } from "./i18n";
 import { compact, tv } from "./android";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -8,6 +9,7 @@ import {
   X,
   Gauge,
   MonitorPlay,
+  Moon,
   AudioLines,
   RotateCcw,
   Sun,
@@ -99,8 +101,17 @@ export function ToneCurve({ picture: p }: { picture: Picture }) {
 }
 
 type Props = {
+  sleep: number;
+  setSleep: (n: number) => void;
+  framing: number;
+  frame: (n: number) => void;
+  sync: number;
+  native: boolean;
+  setSync: (n: number) => void;
   close: () => void;
+  setSound: (s: Sound) => void;
   method: string;
+  together: boolean;
   speed: number;
   rate: (n: number) => void;
   quality: number;
@@ -113,10 +124,12 @@ type Props = {
   setPicture: (v: Picture) => void;
   segments: ReturnType<typeof useSegments>;
 };
-const tabs = ["Playback", "Picture", "Skipping"] as const;
+const tabs = ["Playback", "Sound", "Picture", "Skipping"] as const;
 export function PlaybackMenu(p: Props) {
   const [tab, go] = useState<(typeof tabs)[number]>("Playback");
-  const [detail, choose] = useState<"Quality" | "Audio" | null>(null);
+  const [detail, choose] = useState<
+    "Quality" | "Audio" | "Timer & framing" | null
+  >(null);
   const menu = useRef<HTMLElement>(null);
   const previous = useRef(detail);
   useLayoutEffect(() => {
@@ -124,9 +137,12 @@ export function PlaybackMenu(p: Props) {
     const origin = previous.current;
     previous.current = detail;
     if (!origin && !detail) return;
-    const selector = detail
-      ? '.pickList [aria-pressed="true"]'
-      : '[data-choice="' + origin + '"]';
+    const selector =
+      detail === "Timer & framing"
+        ? ".watchTools select"
+        : detail
+          ? '.pickList [aria-pressed="true"]'
+          : '[data-choice="' + origin + '"]';
     menu.current?.querySelector<HTMLElement>(selector)?.focus();
   }, [detail]);
   const tracks = p.audios.map((t) => ({
@@ -177,7 +193,56 @@ export function PlaybackMenu(p: Props) {
           <X />
         </button>
       </div>
-      {detail ? (
+      {detail === "Timer & framing" ? (
+        <div className="watchTools">
+          <label>
+            {tr("Sleep timer")}
+            <select
+              value={p.sleep}
+              onChange={(e) => {
+                const n = +e.target.value;
+                p.setSleep(n > 0 ? Date.now() + n * 60000 : n);
+              }}
+            >
+              <option value="0">{tr("Off")}</option>
+              <option value="-1">{tr("End of video")}</option>
+              {p.sleep > 0 && (
+                <option disabled value={p.sleep}>
+                  {tr("Pause at")}{" "}
+                  {new Date(p.sleep).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </option>
+              )}
+              {[10, 15, 20, 30, 45, 60, 90, 120].map((n) => (
+                <option key={n} value={n}>
+                  {n} min
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {tr("Black bars")}
+            <select
+              value={p.framing}
+              onChange={(e) => p.frame(+e.target.value)}
+            >
+              <option value="0">{tr("Fit video")}</option>
+              <option value="-2">{tr("Auto crop")}</option>
+              <option value="-1">{tr("Fill screen")}</option>
+              {[105, 110, 115, 120, 125, 133, 140, 150, 175, 200].map((n) => (
+                <option value={n} key={n}>
+                  Zoom · {n}%
+                </option>
+              ))}
+            </select>
+          </label>
+          <small>
+            {tr("Fill and zoom crop the edges without stretching the picture.")}
+          </small>
+        </div>
+      ) : detail ? (
         <div className={"pickList" + (pages > 1 ? " paged" : "")}>
           {options.slice(start, start + perPage).map((opt) => (
             <button
@@ -232,6 +297,7 @@ export function PlaybackMenu(p: Props) {
                 <button
                   key={n}
                   aria-pressed={n === p.speed}
+                  disabled={p.together}
                   onClick={() => p.rate(n)}
                 >
                   {n}×
@@ -287,8 +353,45 @@ export function PlaybackMenu(p: Props) {
           <div className="streamStatus">
             <i />
             {tr(p.method)}
+            <button
+              className="timerChoice"
+              data-choice="Timer & framing"
+              onClick={() => choose("Timer & framing")}
+            >
+              <Moon />
+              {tr(p.sleep ? "Timer on" : "Timer & framing")}
+            </button>
           </div>
         </div>
+      ) : tab === "Sound" ? (
+        <>
+          <SoundSettings change={p.setSound} />
+          <div className="syncRow">
+            <div>
+              <b>{tr("Audio delay")}</b>
+              <button onClick={() => p.setSync(0)}>
+                {p.sync > 0 ? "+" : ""}
+                {p.sync} ms · {tr("Reset")}
+              </button>
+            </div>
+            <input
+              aria-label={tr("Audio delay")}
+              type="range"
+              min={p.native ? -1000 : 0}
+              max={1000}
+              step={25}
+              value={p.sync}
+              onChange={(e) => p.setSync(+e.target.value)}
+            />
+            <small>
+              {tr(
+                p.native
+                  ? "Negative plays audio earlier. Positive plays it later."
+                  : "Earlier audio requires direct play.",
+              )}
+            </small>
+          </div>
+        </>
       ) : tab === "Picture" ? (
         <div className="pictureTools">
           {adjustments.map(({ name, min, max, icon: Icon }) => {

@@ -23,6 +23,7 @@ const tabs = [
 type Tab = (typeof tabs)[number];
 export type MusicPage = { library: Item; tab?: Tab; detail?: Item };
 type Props = MusicProps & {
+  favorites?: boolean;
   page: MusicPage;
   go: (page: MusicPage) => void;
   search: string;
@@ -48,6 +49,7 @@ export function MusicLibrary(props: Props) {
     data,
     change,
     warn,
+    favorites,
     page: { library, tab = "Overview", detail },
     go,
     search,
@@ -100,7 +102,7 @@ export function MusicLibrary(props: Props) {
     const limit =
       batch || playlist || album ? 500 : search ? 12 : simple ? 8 : 80;
     const q = {
-      parentId: album ? detail.Id : library.Id,
+      parentId: album ? detail.Id : library.Id || undefined,
       recursive: true,
       fields: "ChildCount",
       searchTerm: search || undefined,
@@ -126,12 +128,13 @@ export function MusicLibrary(props: Props) {
               ? { ...playlistQuery, searchTerm: search || undefined }
               : t === "Artists"
                 ? {
-                    parentId: library.Id,
+                    parentId: library.Id || undefined,
                     searchTerm: search || undefined,
                     sortBy: "SortName",
                     fields: "ChildCount",
                   }
                 : { ...q, includeItemTypes: type }),
+          ...(favorites ? { isFavorite: true } : {}),
           limit,
           startIndex: offset,
         },
@@ -235,17 +238,19 @@ export function MusicLibrary(props: Props) {
   const current = groups[0];
   return (
     <div className="music">
-      <div className="musicTabs">
-        {tabs.map((t) => (
-          <button
-            key={t}
-            aria-pressed={!search && !detail && tab === t}
-            onClick={() => go({ library, tab: t })}
-          >
-            {tr(t)}
-          </button>
-        ))}
-      </div>
+      {!favorites && (
+        <div className="musicTabs">
+          {tabs.map((t) => (
+            <button
+              key={t}
+              aria-pressed={!search && !detail && tab === t}
+              onClick={() => go({ library, tab: t })}
+            >
+              {tr(t)}
+            </button>
+          ))}
+        </div>
+      )}
       {search ? (
         <h1>
           {tr("Results for “")}
@@ -296,7 +301,7 @@ export function MusicLibrary(props: Props) {
           </div>
         </section>
       ) : (
-        <h1>{simple ? library.Name : tr(tab)}</h1>
+        <h1>{favorites ? tr("Favorites") : simple ? library.Name : tr(tab)}</h1>
       )}
       {busy && <LoaderCircle className="spin" />}
       {preparing && (
@@ -318,22 +323,32 @@ export function MusicLibrary(props: Props) {
           <button onClick={() => reload((v) => v + 1)}>{tr("Retry")}</button>
         </p>
       )}
-      {!busy && !error && !groups.some((g) => g.items.length) && (
-        <div className="empty">
-          <AudioLines />{" "}
-          {search
-            ? tr("No matching music.")
-            : tab === "Playlists"
-              ? tr("Use + on a song to create a playlist.")
-              : tr("No music here yet.")}
-        </div>
-      )}
+      {!busy &&
+        !error &&
+        !groups.some((g) =>
+          g.items.some(
+            (i) => !favorites || data(i).UserData?.IsFavorite !== false,
+          ),
+        ) && (
+          <div className="empty">
+            <AudioLines />{" "}
+            {search
+              ? tr("No matching music.")
+              : favorites
+                ? tr("Use the heart on a title to save it here.")
+                : tab === "Playlists"
+                  ? tr("Use + on a song to create a playlist.")
+                  : tr("No music here yet.")}
+          </div>
+        )}
       {groups.map((g) => {
         const songs = g.tab === "Songs" || g.tab === "Liked songs";
         const items = g.items
           .map(data)
           .filter(
-            (i) => g.tab !== "Liked songs" || i.UserData?.IsFavorite !== false,
+            (i) =>
+              (!favorites && g.tab !== "Liked songs") ||
+              i.UserData?.IsFavorite !== false,
           );
         if (!items.length) return null;
         return (

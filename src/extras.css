@@ -1,0 +1,336 @@
+.requestGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 16px;
+  margin: 18px 0;
+}
+.requestRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: #ffffff04;
+  border-radius: 16px;
+  min-width: 0;
+}
+.requestRow > img,
+.requestRow > svg {
+  width: clamp(85px, 10vw, 128px);
+  aspect-ratio: 2/3;
+  object-fit: cover;
+  border-radius: 10px;
+  flex: none;
+}
+.requestRow > div {
+  min-width: 0;
+}
+.requestRow h3 {
+  margin: 5px 0;
+  font-size: 19px;
+  line-height: 1.2;
+}
+.requestRow small,
+.requestRow strong {
+  color: var(--accent);
+  font-weight: 600;
+}
+.requestRow p,
+.watchTools small,
+.syncRow small,
+.remoteSubs small,
+.remoteSubs p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 6px 0 12px;
+}
+.requestRow .brief {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.requestActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.requestActions strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.requestActions :is(select, button) {
+  min-width: 0;
+  max-width: 100%;
+  height: 38px;
+  width: auto;
+  font-size: 13px;
+}
+.remoteSubs {
+  width: min(100%, 680px);
+  margin: 14px 0;
+}
+.remoteSubs .subResult {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  width: 100%;
+  padding: 12px 6px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 8px;
+}
+.remoteSubs .subResult:hover {
+  background: #ffffff0b;
+}
+.subResult span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.subResult svg {
+  flex: none;
+  color: var(--accent);
+}
+.remoteSubs small {
+  display: block;
+  margin: 4px 0 0;
+}
+.player .options.find {
+  width: min(500px, 92vw);
+  max-height: 80dvh;
+  overflow: auto;
+}
+.player .options .findSubs {
+  height: 34px;
+  margin: 0 6px 0 auto;
+  width: auto;
+  color: var(--accent);
+  border-radius: 10px;
+  background: #ff91381c;
+  padding: 0 12px;
+  font-size: 13px;
+  gap: 8px;
+}
+.player .options .timerChoice {
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 12px;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: #ff913815;
+}
+.timerChoice svg,
+.findSubs svg {
+  width: 16px;
+}
+.player .streamStatus {
+  flex-wrap: wrap;
+  row-gap: 5px;
+}
+.player .watchTools label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+}
+.player .watchTools select {
+  width: auto;
+  max-width: 64%;
+}
+.syncRow {
+  margin-top: 12px;
+}
+.syncRow > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.syncRow button {
+  padding: 6px;
+  color: var(--accent);
+  font-size: 12px;
+}
+.syncRow input {
+  width: 100%;
+  margin: 8px 0;
+}
+@media (max-width: 540px) {
+  .requestRow {
+    gap: 12px;
+    padding: 10px;
+  }
+  .requestRow h3 {
+    font-size: 17px;
+  }
+  .requestRow .brief {
+    -webkit-line-clamp: 2;
+  }
+  .requestRow small {
+    font-size: 11px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  html:not(.tv) .player .options.playback:has(.syncRow) {
+    width: min(660px, 94vw);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 18px;
+  }
+  .player .options.playback:has(.syncRow) .menuHead {
+    grid-column: 1/-1;
+  }
+  html:not(.tv) .player .options.subtitles .findSubs {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  html:not(.tv) .player .playChoices .streamStatus {
+    margin-top: 4px;
+  }
+}
+
+.settings .requestPrefs {
+  grid-column: 1/-1;
+}
+.requestPrefs strong {
+  color: var(--muted);
+}
+.requestPrefs strong.linked {
+  color: var(--accent);
+}
+dialog.seasonPicker {
+  background: linear-gradient(145deg, #222328, #151619);
+  color: white;
+  border: 1px solid #ffffff20;
+  border-radius: 22px;
+  box-shadow: 0 20px 70px #0009;
+  margin: auto;
+  width: min(460px, 94vw);
+  padding: 0;
+  max-height: 90dvh;
+}
+.seasonPicker[open] {
+  display: flex;
+  flex-direction: column;
+}
+.seasonPicker::backdrop {
+  background: #000a;
+  backdrop-filter: blur(5px);
+}
+.seasonHead,
+.seasonFoot {
+  padding: 18px 22px;
+  flex: none;
+}
+.seasonHead h2 {
+  margin: 4px 0 0;
+  font-size: 23px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.seasonHead button {
+  padding: 6px 0;
+  color: var(--accent);
+  font-weight: 600;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.seasonRows {
+  padding: 0 14px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.seasonPicker .seasonOption {
+  width: 100%;
+  padding: 13px 14px;
+  justify-content: flex-start;
+  background: #ffffff06;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  gap: 12px;
+  font-size: 14px;
+  min-height: 60px;
+  margin-bottom: 6px;
+}
+.seasonOption:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.seasonOption small {
+  display: block;
+  color: var(--muted);
+  letter-spacing: normal;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.seasonOption i {
+  border-radius: 6px;
+  width: 20px;
+  height: 20px;
+  border: 1px solid #ffffff55;
+  display: grid;
+  place-items: center;
+}
+.seasonOption svg {
+  width: 16px;
+  height: 16px;
+}
+.seasonOption[aria-pressed="true"] i {
+  background: var(--accent);
+  color: black;
+  border: none;
+}
+.seasonOption[aria-pressed="true"],
+.seasonOption:enabled:hover {
+  border-color: #ff913880;
+  background: #ff913814;
+}
+.seasonState {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: right;
+}
+.seasonOption:enabled .seasonState {
+  color: var(--accent);
+}
+.seasonFoot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.seasonFoot button {
+  font-size: 13px;
+  padding: 0 16px;
+}
+.seasonPicker p {
+  padding: 0 20px;
+}
+@media (max-height: 500px) {
+  .seasonHead,
+  .seasonFoot {
+    padding: 8px 16px;
+  }
+  .seasonHead small {
+    display: none;
+  }
+  .seasonHead h2 {
+    font-size: 18px;
+    -webkit-line-clamp: 1;
+  }
+  .seasonHead button {
+    margin: 0;
+  }
+}

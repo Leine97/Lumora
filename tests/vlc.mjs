@@ -286,7 +286,34 @@ try {
             x.PositionTicks === 80000000,
         ),
       );
-      console.log("LibVLC paused audio switch passed");
+      if (!(await page.locator(".menuTabs").count()))
+        await click('[title="Playback options"]');
+      await click('.menuTabs button:has-text("Sound")');
+      await page.locator(".syncRow input").press("ArrowLeft");
+      await page.waitForFunction(
+        () =>
+          window.log.some(
+            (x) => x.action === "settings" && x.audioDelay === -25,
+          ),
+        null,
+        { timeout: 3000 },
+      );
+      for (const [index, night] of [
+        [0, false],
+        [1, true],
+      ]) {
+        await page.locator(".options [role=switch]").nth(index).click();
+        await page.waitForFunction(
+          (night) =>
+            window.log.some(
+              (x) =>
+                x.action === "open" && x.dialogue === true && x.night === night,
+            ),
+          night,
+          { timeout: 3000 },
+        );
+      }
+      console.log("LibVLC paused audio switch and sound filters passed");
       await page.close();
       continue;
     }

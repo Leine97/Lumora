@@ -1,3 +1,9 @@
+import { Upcoming } from "./Upcoming";
+import { Room, Together } from "./SyncPlay";
+import { CalendarDays, Users } from "lucide-react";
+import { Requests, useSeerr, SubtitleSearch } from "./Discovery";
+import { Ticket, Captions } from "lucide-react";
+import { SoundSettings } from "./Sound";
 import { OutputSetting } from "./OutputSetting";
 import { Globe, ChevronDown } from "lucide-react";
 import { useLanguage, setLanguage, german, tr } from "./i18n";
@@ -95,6 +101,7 @@ import "./style.css";
 import mobileStyles from "./mobile.css?inline";
 import { setupTV, rememberTVFocus, restoreTVFocus } from "./tv";
 import "./tv.css";
+import "./story.css";
 import { android, compact, startFullscreen, tv } from "./android";
 if (tv) setupTV();
 else {
@@ -144,6 +151,8 @@ function isPlaylistView(f: Item) {
 type Context = {
   mark: (target: Item, played: boolean, children?: Item[]) => Promise<void>;
   removeFrom: (i: Item, row: Row) => Promise<void>;
+  seerr: string;
+  subtitlesAllowed: boolean;
   admin: boolean;
   avatarTag?: string;
   reload: () => void;
@@ -723,6 +732,7 @@ function Landing({ library: h }: { library: typeof homeData }) {
 function Details({ value }: { value: Item }) {
   const {
       admin,
+      subtitlesAllowed,
       reload,
       downloads,
       s,
@@ -738,6 +748,7 @@ function Details({ value }: { value: Item }) {
     [eps, episodes] = useState<Item[]>([]),
     [season, pick] = useState<number>(),
     [loading, wait] = useState(true);
+  const [finding, findSubs] = useState(false);
   const i = data(full),
     series = i.Type === "Series",
     seasons = [...new Set(eps.map((v) => v.ParentIndexNumber ?? 1))];
@@ -875,6 +886,27 @@ function Details({ value }: { value: Item }) {
       </section>
       <div className="synopsis">
         {i.Overview && <p>{i.Overview}</p>}
+        {subtitlesAllowed && ["Movie", "Episode"].includes(i.Type) && (
+          <>
+            <button
+              className="secondary"
+              aria-expanded={finding}
+              onClick={() => findSubs(!finding)}
+            >
+              <Captions />
+              {tr("Find subtitles")}
+            </button>
+            {finding && (
+              <SubtitleSearch
+                s={s}
+                item={i}
+                done={() => {
+                  reload();
+                }}
+              />
+            )}
+          </>
+        )}
         {i.SeriesId && (
           <button
             className="secondary"
@@ -1178,7 +1210,8 @@ function Browse({
   );
 }
 function Settings({ out, folders }: { out: () => void; folders: Item[] }) {
-  const { s, spotlight, downloads, admin, go, reload, avatarTag } = useApp();
+  const { s, spotlight, downloads, admin, go, reload, avatarTag, seerr } =
+    useApp();
   const preferences = useSkipPreferences();
   return (
     <>
@@ -1315,6 +1348,7 @@ function Settings({ out, folders }: { out: () => void; folders: Item[] }) {
             <MonitorPlay /> {tr("Playback")}
           </h2>
           <OutputSetting />
+          <SoundSettings />
           <label>
             {tr("Continue watching · Hide after")}
             <select
@@ -1390,6 +1424,38 @@ function Settings({ out, folders }: { out: () => void; folders: Item[] }) {
         </section>
         {!s.demo && <AudioPreferences s={s} folders={folders} />}
         {!s.demo && <DownloadSettings d={downloads} />}
+        <section className="requestPrefs">
+          <h2>
+            <Ticket />
+            {tr("Requests")}
+          </h2>
+          <strong className={seerr === "Connected" ? "linked" : ""}>
+            {tr(seerr)}
+          </strong>
+          <p>
+            {tr(
+              "Request movies and TV seasons from Seerr using your Jellyfin login.",
+            )}
+          </p>
+          <p>
+            {tr(
+              "Requires the Jellyfin Enhanced plugin on your server with Seerr enabled and your account linked. The Requests tab appears automatically once connected.",
+            )}
+          </p>
+          {!s.demo &&
+            (seerr === "Connected" ? (
+              <button
+                className="secondary"
+                onClick={() => go({ title: "Requests" })}
+              >
+                {tr("Open Requests")}
+              </button>
+            ) : (
+              <button className="secondary" onClick={reload}>
+                {tr("Check again")}
+              </button>
+            ))}
+        </section>
         <UpdateSettings />
         <section className="settingsAbout">
           <div>
@@ -1446,11 +1512,15 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
     [playing, watch] = useState<{
       i: Item;
       restart: boolean;
+      groupSlot?: string;
       playlist?: Item[];
     } | null>(null),
     [toast, msg] = useState(""),
     [opening, open] = useState(false);
   const spotlight = useSpotlight(s, refresh);
+  const seerr = useSeerr(s, refresh);
+  const [subtitlesAllowed, allowSubtitles] = useState(false);
+  const [sleep, setSleep] = useState(0);
   const input = useRef<HTMLInputElement>(null),
     content = useRef<HTMLElement>(null),
     notice = useRef(0),
@@ -1461,6 +1531,25 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
     notice.current = window.setTimeout(() => msg(""), 5200);
   }, []);
   const m = useMusic();
+  const [access, allowGroup] = useState("");
+  const [group, displayGroup] = useState<Room["group"]>();
+  const [room] = useState(
+    () =>
+      new Room(
+        s,
+        displayGroup,
+        (i, groupSlot) => {
+          m.audio.current?.pause();
+          m.show(null);
+          watch({ i, groupSlot, restart: true });
+        },
+        warn,
+      ),
+  );
+  useEffect(() => () => room.leave(), [room]);
+  const [favoriteTab, chooseFavorites] = useState<
+    "Videos" | "Albums" | "Artists" | "Songs" | "Playlists"
+  >("Videos");
   const [avatarTag, setAvatarTag] = useState<string>();
   const [admin, grant] = useState(false),
     [musicLibraries, libraries] = useState<Item[]>([]);
@@ -1696,6 +1785,10 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
       }
       m.audio.current?.pause();
       m.show(null);
+      if (room.group) {
+        await room.play(data(i), restart, playlist);
+        return;
+      }
       watch({ i: playlist ? i : data(i), restart, playlist });
     } catch (e) {
       warn(e);
@@ -1748,11 +1841,22 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
     }
     void api<{
       PrimaryImageTag?: string;
-      Policy?: { IsAdministrator?: boolean };
+      Policy?: {
+        IsAdministrator?: boolean;
+        EnableSubtitleManagement?: boolean;
+        SyncPlayAccess?: string;
+      };
     }>(s, "/Users/Me")
       .then((user) => {
         if (alive) {
           grant(user?.Policy?.IsAdministrator === true);
+          allowGroup(user?.Policy?.SyncPlayAccess || "");
+          allowSubtitles(
+            !!(
+              user?.Policy?.EnableSubtitleManagement ||
+              user?.Policy?.IsAdministrator
+            ),
+          );
           setAvatarTag(user?.PrimaryImageTag);
         }
       })
@@ -1808,7 +1912,17 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
   const current = q ? "Search" : page.title;
   const link = (name: string, folder?: Item) => {
     const playlists = folder && isPlaylistView(folder);
-    const Icon = playlists ? ListVideo : folder ? Library : icon(name);
+    const Icon = playlists
+      ? ListVideo
+      : folder
+        ? Library
+        : name === "Upcoming"
+          ? CalendarDays
+          : name === "Watch together"
+            ? Users
+            : name === "Requests"
+              ? Ticket
+              : icon(name);
     return (
       <button
         key={folder?.Id || name}
@@ -1849,6 +1963,8 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
         warn,
         spotlight,
         admin,
+        seerr,
+        subtitlesAllowed,
         avatarTag,
         reload,
         downloads,
@@ -1878,6 +1994,10 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
               </button>
             ))}
             <small>{tr("YOUR SHELF")}</small>
+            {seerr === "Connected" && link("Upcoming")}
+            {["CreateAndJoinGroups", "JoinGroups"].includes(access) &&
+              link("Watch together")}
+            {seerr === "Connected" && link("Requests")}
             {sections
               .slice(4)
               .filter(([v]) => !s.demo || v !== "Downloads")
@@ -1944,17 +2064,21 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
               <Search />
               <input
                 placeholder={
-                  page.playlists
-                    ? page.videoList
-                      ? tr("Search this playlist…")
-                      : tr("Search playlists…")
-                    : page.music
-                      ? compact()
-                        ? tr("Search music")
-                        : tr("Search songs, albums, artists…")
-                      : compact()
-                        ? tr("Search your library")
-                        : tr("Search movies, series, episodes…")
+                  page.title === "Upcoming" && !page.detail && !page.folder
+                    ? tr("Search upcoming…")
+                    : page.title === "Requests" && !page.detail && !page.folder
+                      ? tr("Search Seerr…")
+                      : page.playlists
+                        ? page.videoList
+                          ? tr("Search this playlist…")
+                          : tr("Search playlists…")
+                        : page.music
+                          ? compact()
+                            ? tr("Search music")
+                            : tr("Search songs, albums, artists…")
+                          : compact()
+                            ? tr("Search your library")
+                            : tr("Search movies, series, episodes…")
                 }
                 ref={input}
                 value={q}
@@ -1993,7 +2117,34 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
             </button>
           </header>
           <main ref={content}>
-            {page.playlists ? (
+            {group && page.title !== "Watch together" && (
+              <button
+                className="activeRoom"
+                onClick={() => go({ title: "Watch together" })}
+              >
+                <Users />
+                {tr("Watch together")} · {group.GroupName}
+              </button>
+            )}
+            {!page.folder && !page.detail && page.title === "Upcoming" ? (
+              <Upcoming
+                key={refresh}
+                connected={seerr === "Connected"}
+                details={(i) => go({ title: fullName(i), detail: i })}
+                s={s}
+                search={q.trim()}
+              />
+            ) : !page.folder &&
+              !page.detail &&
+              page.title === "Watch together" &&
+              !q.trim() ? (
+              <Together s={s} group={group} room={room} access={access} />
+            ) : page.title === "Requests" &&
+              !page.folder &&
+              !page.detail &&
+              seerr === "Connected" ? (
+              <Requests s={s} query={q.trim()} key={refresh + ":" + q.trim()} />
+            ) : page.playlists ? (
               <Playlists
                 key={page.videoList?.Id ?? "hub"}
                 s={s}
@@ -2055,6 +2206,48 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
               ) : (
                 <Landing library={h} />
               )
+            ) : page.title === "Favorites" && !page.folder && !s.demo ? (
+              <>
+                <div className="musicTabs favoriteTabs">
+                  {(
+                    [
+                      "Videos",
+                      "Albums",
+                      "Artists",
+                      "Songs",
+                      "Playlists",
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab}
+                      aria-pressed={tab === favoriteTab}
+                      onClick={() => chooseFavorites(tab)}
+                    >
+                      {tr(tab)}
+                    </button>
+                  ))}
+                </div>
+                {favoriteTab === "Videos" ? (
+                  <Browse key="Favorites" page={page} search="" />
+                ) : (
+                  <MusicLibrary
+                    key={favoriteTab}
+                    {...musicProps}
+                    favorites
+                    page={{
+                      library: {
+                        Id: "",
+                        Name: "Music",
+                        Type: "CollectionFolder",
+                      },
+                      tab: favoriteTab,
+                    }}
+                    go={musicPage}
+                    search=""
+                    refresh={refresh}
+                  />
+                )}
+              </>
             ) : page.about ? (
               <About />
             ) : page.title === "Settings" ? (
@@ -2114,8 +2307,13 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
         {playing && (
           <Player
             key={
+              playing.groupSlot ||
               playing.i.Id + ":" + (playing.playlist?.indexOf(playing.i) ?? -1)
             }
+            room={playing.groupSlot ? room : undefined}
+            sleep={sleep}
+            setSleep={setSleep}
+            subtitlesAllowed={subtitlesAllowed}
             locked={locked}
             lock={lock}
             playlist={playing.playlist}
@@ -2123,11 +2321,13 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
             change={change}
             s={s}
             entry={playing.i}
+            downloads={downloads}
             saved={downloads.catalog.list.filter((v) => v.available)}
             restart={playing.restart}
             close={() => {
               lock(false);
-              watch(null);
+              setSleep(0);
+              watch((current) => (current === playing ? null : current));
               bump((x) => x + 1);
             }}
             next={(i) =>

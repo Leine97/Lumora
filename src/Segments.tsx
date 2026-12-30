@@ -115,6 +115,7 @@ export function SkipSettings({
   );
 }
 export function SkipPrompt({
+  together,
   segments,
   video,
   time,
@@ -124,10 +125,13 @@ export function SkipPrompt({
   seek,
 }: {
   segments: ReturnType<typeof useSegments>;
-  video: RefObject<Pick<HTMLVideoElement, "currentTime" | "paused" | "seeking">>;
+  video: RefObject<
+    Pick<HTMLVideoElement, "currentTime" | "paused" | "seeking">
+  >;
   time: number;
   duration: number;
   hidden: boolean;
+  together?: boolean;
   ready: boolean;
   seek: (t: number) => void;
 }) {
@@ -141,7 +145,10 @@ export function SkipPrompt({
   );
   const end = row ? Math.min(row.EndTicks / ticks, duration) : 0;
   const auto =
-    row && segments.modes[row.Type] === "Auto" && !used.current.has(row);
+    !together &&
+    row &&
+    segments.modes[row.Type] === "Auto" &&
+    !used.current.has(row);
   useEffect(() => {
     const v = video.current;
     if (

@@ -1,3 +1,4 @@
+import { readSound } from "./Sound";
 import { outputName, watchOutput } from "./OutputSetting";
 import { invoke } from "@tauri-apps/api/core";
 import { attachFrames } from "./vlcFrames";
@@ -25,6 +26,8 @@ export class VlcVideo {
   ended = false;
   error = false;
   volume = 1;
+  audioDelay = 0;
+  framing = 0;
   muted = false;
   playbackRate = 1;
   onplay: Handler = null;
@@ -72,6 +75,8 @@ export class VlcVideo {
           ? 0
           : Math.round(this.volume * 100),
       rate: this.playbackRate,
+      audioDelay: this.audioDelay,
+      framing: this.framing,
       picture: this.picture,
     };
   }
@@ -98,7 +103,16 @@ export class VlcVideo {
     this.lastMove = Date.now();
     this.command(
       "open",
-      { url, seconds, paused, track, software, output, ...this.settings() },
+      {
+        url,
+        seconds,
+        paused,
+        track,
+        software,
+        output,
+        ...readSound(),
+        ...this.settings(),
+      },
       () => this.poll(),
     );
   }

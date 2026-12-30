@@ -1,6 +1,6 @@
 {
   "productName": "Lumora",
-  "version": "0.5.3",
+  "version": "0.6.0",
   "identifier": "app.lumora.jellyfin",
   "build": {
     "frontendDist": "../dist",
@@ -22,7 +22,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: http://127.0.0.1:*; media-src 'self' blob: http://127.0.0.1:*; connect-src ipc: http://ipc.localhost 'self' http://127.0.0.1:*; worker-src 'self' blob:"
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://image.tmdb.org data: http://127.0.0.1:*; media-src 'self' blob: http://127.0.0.1:*; connect-src ipc: http://ipc.localhost 'self' http://127.0.0.1:*; worker-src 'self' blob:"
     }
   },
   "bundle": {

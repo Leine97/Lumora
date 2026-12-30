@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0](https://github.com/Leine97/Lumora/releases/tag/v0.6.0)
+
+- Watch together with Jellyfin SyncPlay. Return to the library without leaving your group.
+- Search Seerr and request movies or individual seasons through Jellyfin Enhanced.
+- See upcoming releases for pending and approved requests, including the specific seasons requested.
+- Preview scenes on the timeline and jump to chapters by thumbnail.
+- Start the next episode early or cancel autoplay during the countdown.
+- Find subtitles from movie and episode details or during playback. Slow searches continue when you close the panel.
+- Adjust audio delay, bring dialogue forward and soften loud sounds with Night mode.
+- Crop black bars, zoom or set a sleep timer.
+- Turn on Smart Downloads to fetch upcoming episodes and clean up finished automatic downloads.
+- Browse favorite albums, artists, songs and music playlists alongside videos.
+
 ## [0.5.3](https://github.com/Leine97/Lumora/releases/tag/v0.5.3)
 
 - On Windows, Lumora keeps the display awake while video is playing and restores normal sleep behavior when you pause or close the player.

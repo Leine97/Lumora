@@ -32,11 +32,15 @@ async function route(el: HTMLMediaElement) {
   const id = current.id;
   if (!el.setSinkId) return;
   try {
-    if (el.sinkId !== id) await el.setSinkId(id);
+    if (el.sinkId !== id) {
+      await el.setSinkId(id);
+      el.dispatchEvent(new Event("sinkchange"));
+    }
   } catch {
     if (id && current.id === id && players.has(el)) {
       current = system;
       await el.setSinkId("").catch(() => {});
+      el.dispatchEvent(new Event("sinkchange"));
       changes.dispatchEvent(new Event("change"));
     }
   }

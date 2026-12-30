@@ -24,6 +24,14 @@ export type Track = {
   IsTextSubtitleStream?: boolean;
   IsDefault?: boolean;
 };
+export type TileInfo = {
+  Width: number;
+  Height: number;
+  TileWidth: number;
+  TileHeight: number;
+  Interval: number;
+  ThumbnailCount: number;
+};
 export type Item = {
   watchSources?: ("continue-watching" | "next-up")[];
   musicLibraryId?: string;
@@ -55,7 +63,9 @@ export type Item = {
   ParentIndexNumber?: number;
   RunTimeTicks?: number;
   UserData?: UserData;
-  Chapters?: { Name: string; StartPositionTicks: number }[];
+  Chapters?: { Name?: string; StartPositionTicks: number; ImageTag?: string }[];
+  Trickplay?: Record<string, Record<string, TileInfo>>;
+  smartDownload?: boolean;
   People?: {
     Name: string;
     Role?: string;
@@ -360,7 +370,10 @@ export async function api<T>(
   body: unknown = null,
 ): Promise<T> {
   const q = query(
-    path === "/Users" ||
+    path.startsWith("/SyncPlay/") ||
+      path === "/GetUtcTime" ||
+      path.startsWith("/JellyfinEnhanced/jellyseerr/") ||
+      path === "/Users" ||
       path.startsWith("/Users/") ||
       path === "/Sessions" ||
       params.controllingUserId !== undefined

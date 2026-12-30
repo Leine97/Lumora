@@ -1,0 +1,301 @@
+.storyFrame {
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  background: #27292d;
+  aspect-ratio: 16/9;
+  border-radius: 9px;
+  color: #acaeb5;
+  flex: none;
+}
+.storyFrame img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+}
+.seekHint.storyboard {
+  z-index: 4;
+  padding: 5px;
+  max-width: min(210px, 84%);
+  border-radius: 14px;
+  box-shadow: 0 6px 24px #0008;
+  overflow: hidden;
+}
+.storyboard .storyFrame {
+  width: min(195px, 50vw);
+}
+.storyboard > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 7px;
+  line-height: 18px;
+}
+.storyboard em {
+  font-size: 12px;
+  color: #d4d4d7;
+  font-weight: 500;
+  font-style: normal;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.player .options.chapters {
+  width: min(446px, 90vw);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 15px 18px;
+}
+.chapterList {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  gap: 3px;
+  padding: 5px;
+  overscroll-behavior: contain;
+}
+.chapterList button {
+  width: 100%;
+  min-width: 0;
+  gap: 14px;
+  justify-content: flex-start;
+  text-align: left;
+  border-radius: 13px;
+  padding: 8px;
+}
+.chapterList .storyFrame {
+  width: 30%;
+}
+.chapterList button span + span {
+  flex: 1;
+  min-width: 0;
+}
+.chapterList small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 4px;
+}
+.chapterList b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.chapterList button[aria-current="true"] {
+  background: #ff91381c;
+  color: var(--accent);
+}
+.chapterList button[aria-current="true"] small {
+  color: inherit;
+}
+.nextCard {
+  position: absolute;
+  z-index: 2;
+  bottom: max(7%, 44px);
+  right: max(5%, 42px);
+  width: min(360px, 92vw);
+  padding: 16px;
+  border: 1px solid #ffffff24;
+  background: linear-gradient(140deg, #25262af7, #101115f7);
+  box-shadow: 0 8px 32px #0007;
+  border-radius: 20px;
+  overflow: hidden;
+  cursor: auto;
+}
+.show .nextCard {
+  bottom: 145px;
+}
+.nextCard > div {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+}
+.nextCard > div + div {
+  margin-top: 14px;
+  gap: 9px;
+}
+.nextCard img {
+  width: 37%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.nextCard div div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.nextCard b,
+.nextCard span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nextCard b {
+  font-size: 16px;
+}
+.nextCard small {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.nextCard span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.nextCard button {
+  flex: 1;
+  padding: 0 6px;
+  font-size: 13px;
+  height: 38px;
+  gap: 6px;
+}
+.nextCard i {
+  height: 3px;
+  background: var(--accent);
+  position: absolute;
+  bottom: 0;
+  left: 0;
+}
+.soundPrefs {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+.soundPrefs button[role="switch"] {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  height: auto;
+  text-align: left;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 13px;
+  background: #ffffff08;
+}
+.soundPrefs button[role="switch"]:hover {
+  background: #ffffff10;
+}
+.soundPrefs b {
+  font-size: 14px;
+}
+.soundPrefs small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 3px;
+  line-height: 1.35;
+}
+.soundPrefs i {
+  display: flex;
+  flex: none;
+  width: 36px;
+  border-radius: 40px;
+  padding: 3px;
+  background: #505158;
+}
+.soundPrefs i:before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+}
+.soundPrefs [aria-checked="true"] i {
+  background: var(--accent);
+  justify-content: flex-end;
+}
+.soundPrefs [aria-checked="true"] i:before {
+  background: #19191b;
+}
+.player .menuTabs button {
+  padding-inline: 8px;
+}
+.settings .storage .smartPrefs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  margin: 0 0 16px;
+  padding: 0 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+.smartPrefs p {
+  flex-basis: 100%;
+}
+.settings .smartPrefs label {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+@media (max-width: 899px), (pointer: coarse) {
+  html:not(.tv) .player .options.chapters {
+    inset: auto 0 0;
+    width: min(100%, 520px);
+    margin: auto;
+    max-height: 86dvh;
+    border-radius: 20px 20px 0 0;
+    padding: 0 14px 14px;
+  }
+  html:not(.tv) .player .nextCard {
+    bottom: 24px;
+    right: 4%;
+    padding: 12px;
+    width: min(310px, 92vw);
+  }
+  html:not(.tv) .player.show .nextCard {
+    bottom: 106px;
+  }
+  html:not(.tv) .player .menuTabs button {
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+  html:not(.tv) .player .menuTabs {
+    overflow-x: auto;
+  }
+  .storyboard .storyFrame {
+    width: min(165px, 45vw);
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  html:not(.tv) .player.show:has(.nextCard) .videoTransport {
+    gap: clamp(10px, 17vw - 103px, 42px);
+    left: min(50%, 67vw - 114px);
+  }
+  html:not(.tv) .player.show .nextCard {
+    bottom: 100px;
+    right: 3%;
+    width: min(235px, 30vw);
+    padding: 9px;
+  }
+  .player.show .nextCard img,
+  .player.show .nextCard span,
+  .player.show .nextCard button svg {
+    display: none;
+  }
+  .nextCard button {
+    font-size: 12px;
+  }
+  .nextCard > div + div {
+    margin-top: 8px;
+  }
+  .storyboard .storyFrame {
+    width: 142px;
+  }
+}

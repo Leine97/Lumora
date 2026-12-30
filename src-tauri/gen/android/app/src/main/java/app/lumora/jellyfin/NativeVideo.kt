@@ -1,9 +1,15 @@
 package app.lumora.jellyfin
 
 import android.graphics.*
+import android.media.AudioManager
+import android.media.audiofx.AudioEffect
+import android.media.audiofx.DynamicsProcessing
+import android.media.audiofx.LoudnessEnhancer
+import android.os.Build
 import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
+import android.view.TextureView
 import android.webkit.WebView
 import app.tauri.plugin.JSObject
 import org.json.JSONObject
@@ -17,6 +23,7 @@ import org.videolan.libvlc.util.VLCVideoLayout
 class NativeVideo(private val host: MainActivity) {
     private var web: WebView? = null
     private var layout: VLCVideoLayout? = null
+    private var dynamics: AudioEffect? = null
     private var core: LibVLC? = null
     private var player: MediaPlayer? = null
     private var id = ""
@@ -24,6 +31,53 @@ class NativeVideo(private val host: MainActivity) {
     private var output = false
     private var requestedAudio = -1
     private var audioAttempts = 0
+    private var autoCrop = false
+    private var nextSample = 0L
+    private var previousZoom = 0f
+
+    private fun texture(view: View): TextureView? {
+        if (view is TextureView) return view
+        if (view is ViewGroup) for (i in 0 until view.childCount) {
+            texture(view.getChildAt(i))?.let { return it }
+        }
+        return null
+    }
+
+    private fun sampleBars() {
+        val surface = layout ?: return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!autoCrop || !output || now < nextSample) return
+        nextSample = now + 1200
+        val image = runCatching { texture(surface)?.getBitmap(96,54) }.getOrNull() ?: return
+        val pixels = IntArray(96*54)
+        image.getPixels(pixels,0,96,0,0,96,54)
+        image.recycle()
+        fun lit(x:Int, y:Int):Boolean {
+            val p = pixels[y*96+x]
+            return Color.red(p)+Color.green(p)+Color.blue(p)>54
+        }
+        if ((13..40).sumOf { y -> (24..71).count { x -> lit(x,y) } } < 180) return
+        fun margin(vertical:Boolean):Float {
+            val depth = if (vertical) 54 else 96
+            val length = if (vertical) 96 else 54
+            fun edge(reverse:Boolean):Int {
+                for (i in 0 until depth/4) {
+                    val p = if (reverse) depth-1-i else i
+                    if ((0 until length).count { if(vertical) lit(it,p) else lit(p,it) } > length*.04) return i
+                }
+                return 0
+            }
+            val a=edge(true)
+            val b=edge(false)
+            return if (kotlin.math.abs(a-b)<=1 && minOf(a,b)>=2) minOf(a,b).toFloat()/depth else 0f
+        }
+        val zoom=1f/(1f-2f*maxOf(margin(true),margin(false)))
+        if (zoom==previousZoom) {
+            surface.scaleX=zoom
+            surface.scaleY=zoom
+        }
+        previousZoom=zoom
+    }
 
     // Jellyfin stream indices and VLC elementary stream IDs are unrelated.
     // Wait for VLC to enumerate tracks and confirm the choice before reporting playback.
@@ -41,6 +95,10 @@ class NativeVideo(private val host: MainActivity) {
     }
 
     fun close() {
+        dynamics?.release()
+        dynamics = null
+        autoCrop = false
+        previousZoom = 0f
         val old = player
         player = null
         old?.setEventListener(null)
@@ -55,6 +113,37 @@ class NativeVideo(private val host: MainActivity) {
             old?.stop()
             old?.release()
             engine.release()
+        }
+    }
+
+    // Only attach to this player's AudioTrack, never the global audio mix.
+    private fun nightEffect(session: Int): AudioEffect {
+        if (Build.VERSION.SDK_INT >= 28) {
+            var effect: DynamicsProcessing? = null
+            try {
+                val config = DynamicsProcessing.Config.Builder(
+                    DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION, 2,
+                    false, 0, true, 1, false, 0, true
+                ).build()
+                effect = DynamicsProcessing(0, session, config)
+                effect.setMbcBandAllChannelsTo(0, DynamicsProcessing.MbcBand(
+                    true, 20000f, 5f, 280f, 5f, -24f, 6f, -90f, 1f, 0f, 5f
+                ))
+                check(effect.setEnabled(true) == AudioEffect.SUCCESS)
+                return effect
+            } catch (_: RuntimeException) {
+                effect?.release()
+            }
+        }
+        // Older phones and TVs may only offer a loudness limiter.
+        val limiter = LoudnessEnhancer(session)
+        try {
+            limiter.setTargetGain(600)
+            check(limiter.setEnabled(true) == AudioEffect.SUCCESS)
+            return limiter
+        } catch (e: RuntimeException) {
+            limiter.release()
+            throw e
         }
     }
 
@@ -77,13 +166,31 @@ class NativeVideo(private val host: MainActivity) {
         view.setBackgroundColor(Color.TRANSPARENT)
         // Lumora draws captions in the WebView. Loading VLC's text renderer
         // would build a system font cache before the first video frame.
-        val engine = LibVLC(host, arrayListOf(
+        val options = arrayListOf(
             "--no-video-title-show", "--no-spu", "--no-sub-autodetect-file",
             "--text-renderer=none"
-        ))
+        )
+        val dialogue = args.optBoolean("dialogue")
+        val night = args.optBoolean("night")
+        val session = if (night) host.getSystemService(AudioManager::class.java)!!.generateAudioSessionId() else 0
+        if (night) {
+            check(session > 0)
+            options.add("--aout=android_audiotrack")
+            options.add("--audiotrack-session-id=$session")
+        }
+        val engine = LibVLC(host, options)
         core = engine
         val p = MediaPlayer(engine)
         player = p
+        if (dialogue) {
+            val eq = MediaPlayer.Equalizer.create()
+            check(eq.setPreAmp(6f))
+            floatArrayOf(-7f, -6f, -4f, 0f, 3f, 6f, 5f, 2f, 0f, 0f).forEachIndexed { index, gain ->
+                check(eq.setAmp(index, gain))
+            }
+            check(p.setEqualizer(eq))
+        }
+        if (night) dynamics = nightEffect(session)
         p.attachViews(surface, null, false, true)
         p.setEventListener { event ->
             if (player === p) when (event.type) {
@@ -138,9 +245,22 @@ class NativeVideo(private val host: MainActivity) {
             "settings","open" -> {
                 p.setVolume(args.getInt("volume"))
                 p.rate = args.getDouble("rate").toFloat()
+                val delay = args.optInt("audioDelay").coerceIn(-1000,1000)*1000L
+                if (p.audioDelay != delay) p.setAudioDelay(delay)
+                val framing = args.optInt("framing")
+                val scale = if (framing < 0) MediaPlayer.ScaleType.SURFACE_FIT_SCREEN else MediaPlayer.ScaleType.SURFACE_BEST_FIT
+                if (p.videoScale != scale) p.videoScale = scale
+                val zoom = if (framing > 0) framing.coerceIn(100,200)/100f else 1f
+                if (framing != -2 || !autoCrop) {
+                    layout?.scaleX = zoom
+                    layout?.scaleY = zoom
+                    previousZoom = 0f
+                }
+                autoCrop = framing == -2
                 picture(args.getJSONObject("picture"))
             }
         }
+        if (action == "status") sampleBars()
         val ready = output && p.getVLCVout().areViewsAttached() && audioReady(p)
         return JSObject().apply {
             put("state", if (terminal != 0) terminal else p.playerState)

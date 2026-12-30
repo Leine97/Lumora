@@ -76,6 +76,13 @@ api! {
     media_player_get_state(Ptr)->i32;
     media_player_set_rate(Ptr,f32)->i32;
     audio_set_volume(Ptr,i32)->i32;
+    audio_set_delay(Ptr,i64)->i32;
+    audio_equalizer_new()->Ptr;
+    audio_equalizer_release(Ptr)->();
+    audio_equalizer_set_amp_at_index(Ptr,f32,u32)->i32;
+    audio_equalizer_set_preamp(Ptr,f32)->i32;
+    media_player_set_equalizer(Ptr,Ptr)->i32;
+    audio_output_set(Ptr,*const c_char)->i32;
     audio_output_device_enum(Ptr)->*mut OutputDevice;
     audio_output_device_list_release(*mut OutputDevice)->();
     audio_output_device_set(Ptr,*const c_char,*const c_char)->();
@@ -274,8 +281,29 @@ impl Player {
                 c"--vout=vmem",
                 c"--quiet",
             ];
-            if cfg!(test) {
-                options.push(c"--aout=dummy")
+            let dialogue = args["dialogue"] == true;
+            let night = args["night"] == true;
+            if dialogue || night {
+                options.push(c"--no-spdif");
+            }
+            if night {
+                options.extend([
+                    c"--compressor-threshold=-24",
+                    c"--compressor-ratio=5",
+                    c"--compressor-attack=5",
+                    c"--compressor-release=280",
+                    c"--compressor-makeup-gain=5",
+                ]);
+            }
+            #[cfg(test)]
+            let file = args["capture"]
+                .as_str()
+                .map(|path| CString::new(format!("--audiofile-file={path}")).unwrap());
+            #[cfg(test)]
+            if let Some(path) = &file {
+                options.extend([c"--aout=afile", c"--audiofile-format=s16", path.as_c_str()]);
+            } else {
+                options.push(c"--aout=dummy");
             }
             let argv = options.iter().map(|s| s.as_ptr()).collect::<Vec<_>>();
             let core = (api.new)(argv.len() as i32, argv.as_ptr());
@@ -318,6 +346,69 @@ impl Player {
                 audio_attempts: 0,
                 id,
             };
+            // LibVLC 3 initializes an empty filter list on each player. Core
+            // startup flags alone never activate the filters on that player.
+            if dialogue {
+                let eq = (api.audio_equalizer_new)();
+                if eq.is_null() {
+                    return Err("Cannot allocate dialogue equalizer".into());
+                }
+                let bands = [-7., -6., -4., 0., 3., 6., 5., 2., 0., 0.];
+                let ok = (api.audio_equalizer_set_preamp)(eq, 6.) == 0
+                    && bands.into_iter().enumerate().all(|(i, db)| {
+                        (api.audio_equalizer_set_amp_at_index)(eq, db, i as u32) == 0
+                    })
+                    && (api.media_player_set_equalizer)(p, eq) == 0;
+                (api.audio_equalizer_release)(eq);
+                if !ok {
+                    return Err("Cannot enable dialogue equalizer".into());
+                }
+            }
+            if night {
+                // Pinned Windows x64 VLC 3.0.24 core ABI. Its public EQ setter
+                // replaces the entire chain, so set the complete list last.
+                type SetChecked = unsafe extern "C" fn(Ptr, *const c_char, i32, VlcValue) -> i32;
+                #[repr(C)]
+                union VlcValue {
+                    string: *const c_char,
+                    integer: i64,
+                }
+                const VLC_VAR_STRING: i32 = 0x40;
+                let set = api
+                    ._core
+                    .get::<SetChecked>(b"var_SetChecked")
+                    .map_err(|_| "Missing VLC filter API")?;
+                let chain = if dialogue {
+                    c"equalizer:compressor"
+                } else {
+                    c"compressor"
+                };
+                if set(
+                    p,
+                    c"audio-filter".as_ptr(),
+                    VLC_VAR_STRING,
+                    VlcValue {
+                        string: chain.as_ptr(),
+                    },
+                ) != 0
+                {
+                    return Err("Cannot enable night compression".into());
+                }
+                // VLC pre-creates the output before we set the player variables.
+                // Recreate it so it inherits the compressor, then select the sink.
+                let module = if cfg!(test) {
+                    if args["capture"].is_string() {
+                        c"afile"
+                    } else {
+                        c"dummy"
+                    }
+                } else {
+                    c"mmdevice"
+                };
+                if (api.audio_output_set)(p, module.as_ptr()) != 0 {
+                    return Err("Cannot initialize filtered audio output".into());
+                }
+            }
             if let Some(name) = args["output"].as_str().filter(|s| !s.is_empty()) {
                 this.set_output(name);
             }
@@ -408,6 +499,9 @@ impl Player {
                         p,
                         args["volume"].as_i64().unwrap_or(100).clamp(0, 100) as i32,
                     );
+                    if let Some(ms) = args["audioDelay"].as_i64() {
+                        (api.audio_set_delay)(p, ms.clamp(-1000, 1000) * 1000);
+                    }
                     (api.media_player_set_rate)(p, args["rate"].as_f64().unwrap_or(1.) as f32);
                 }
                 _ => (),
@@ -460,7 +554,7 @@ fn vlc_decodes_sample() {
     let url = reqwest::Url::from_file_path(path).unwrap();
     let mut p = Player::open(
         "test".into(),
-        &json!({"url":url.as_str(),"seconds":3}),
+        &json!({"url":url.as_str(),"seconds":3,"dialogue":true,"night":true}),
         Frames::new(address, false),
     )
     .unwrap();
@@ -476,4 +570,79 @@ fn vlc_decodes_sample() {
         }
     }
     panic!("No decoded frame {:?}", p.update("status", &Value::Null))
+}
+
+#[test]
+fn sound_changes_decoded_pcm() {
+    // Capture the same production player at its output, without playing
+    // through the user's speakers. Compare steady-state levels in dBFS.
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("input.wav");
+    let mut wav = std::fs::File::create(&input).unwrap();
+    let size = 38400u32 * 3 * 4;
+    wav.write_all(b"RIFF").unwrap();
+    wav.write_all(&(36 + size).to_le_bytes()).unwrap();
+    wav.write_all(b"WAVEfmt ").unwrap();
+    for field in [16u32, 0x20001, 48000, 192000, 0x100004] {
+        wav.write_all(&field.to_le_bytes()).unwrap();
+    }
+    wav.write_all(b"data").unwrap();
+    wav.write_all(&size.to_le_bytes()).unwrap();
+    let mut samples = Vec::new();
+    for (hz, level) in [(100., 0.03), (2000., 0.03), (2000., 0.56)] {
+        for n in 0..38400 {
+            let v =
+                (32767. * level * (std::f64::consts::TAU * hz * n as f64 / 48000.).sin()) as i16;
+            for _ in 0..2 {
+                samples.extend(v.to_le_bytes());
+            }
+        }
+    }
+    wav.write_all(&samples).unwrap();
+    drop(wav);
+    let url = reqwest::Url::from_file_path(input).unwrap();
+    let mut buf = vec![0u8; SIZE + 64];
+    let address = (buf.as_mut_ptr() as usize).next_multiple_of(64);
+    for (dialogue, night) in [(false, false), (true, false), (false, true), (true, true)] {
+        let path = dir.path().join(format!("{dialogue}-{night}.wav"));
+        let mut player = Player::open(
+            "audio".into(),
+            &json!({
+                "url":url.as_str(),"capture":path,"dialogue":dialogue,"night":night
+            }),
+            Frames::new(address, false),
+        )
+        .unwrap();
+        for _ in 0..200 {
+            if player.update("status", &Value::Null)["state"] == 6 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+        drop(player);
+        let data = std::fs::read(path).unwrap();
+        assert_eq!(&data[36..40], b"data");
+        let [bass, voice, loud] = [0, 1, 2].map(|i| {
+            let start = 44 + 4 * (38400 * i + 24000);
+            let power = data[start..start + 48000]
+                .chunks_exact(4)
+                .map(|p| (i16::from_le_bytes([p[0], p[1]]) as f64 / 32768.).powi(2))
+                .sum::<f64>()
+                / 12000.;
+            10. * power.log10()
+        });
+        eprintln!(
+            "dialogue={dialogue} night={night} bass={bass:.1} voice={voice:.1} loud={loud:.1}"
+        );
+        assert!(if dialogue {
+            voice - bass > 6.
+        } else {
+            (voice - bass).abs() < 1.
+        });
+        assert!(if night {
+            loud - voice < 17. && voice > -30. && loud < -12.
+        } else {
+            loud - voice > 23.
+        });
+    }
 }

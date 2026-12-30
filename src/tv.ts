@@ -8,7 +8,7 @@ const one = (selector: string) => document.querySelector<HTMLElement>(selector);
 const overlay = () =>
   one("dialog[open],:popover-open") ??
   one(".updatePrompt") ??
-  one(".player .options,.player .failure") ??
+  one(".player .options,.player .failure,.player .nextCard") ??
   one(".player,.musicQueue,.musicArt");
 function available(el: HTMLElement) {
   return (
@@ -113,8 +113,9 @@ function sync() {
           focus(one(".player .timeline input"));
       } else
         focus(
-          layer.querySelector<HTMLElement>(".queueEntry.current .queueTitle") ??
-            first(layer),
+          layer.querySelector<HTMLElement>(
+            '.chapterList [aria-current="true"],.queueEntry.current .queueTitle',
+          ) ?? first(layer),
         );
     }
     return;

@@ -1,0 +1,217 @@
+.calendar h2,
+.together h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 26px 0 14px;
+  font-size: 19px;
+}
+.calendar h2 svg,
+.together h2 svg,
+.groupRow > svg,
+.activeRoom,
+.groupLabel {
+  color: var(--accent);
+}
+.calendar .requestGrid {
+  margin-top: 0;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+}
+.airing,
+.groupRow,
+.together section {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #ffffff05;
+}
+.airing,
+.groupRow {
+  width: 100%;
+  display: flex;
+  gap: 15px;
+  text-align: left;
+  justify-content: flex-start;
+  align-items: center;
+  height: auto;
+}
+.airing:hover,
+.groupRow:hover {
+  background: #ffffff0d;
+}
+.airing img {
+  width: 32%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.airing > span,
+.groupRow > span {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.airing span span,
+.together p,
+.calendar p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.airing small,
+.groupRow small {
+  font-size: 12px;
+  letter-spacing: normal;
+  color: var(--muted);
+}
+.airing > svg,
+.groupRow > b,
+.together h2 button {
+  margin-left: auto;
+  flex: none;
+}
+.groupRow > b {
+  color: var(--accent);
+}
+.together {
+  max-width: 760px;
+}
+.together section {
+  padding: 22px;
+  margin-top: 18px;
+}
+.together section h2 {
+  margin-top: 0;
+}
+.together section form,
+.activeRoom {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.together input {
+  min-width: 120px;
+  flex: 1;
+  background: #ffffff0b;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+.groupRow {
+  margin-top: 12px;
+}
+.activeRoom {
+  padding: 10px 16px;
+  background: #ff913814;
+  border-radius: 12px;
+  margin: 0 0 18px;
+  font-size: 13px;
+}
+.groupLabel {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 32%;
+}
+@media (max-width: 540px) {
+  .airing,
+  .groupRow,
+  .together section {
+    padding: 12px;
+  }
+  .calendar h2 {
+    font-size: 17px;
+  }
+  .airing > svg {
+    display: none;
+  }
+  .together section form button {
+    width: 100%;
+  }
+}
+
+.calendar h2,
+.together h2 {
+  justify-content: flex-start;
+}
+.together section form {
+  width: 100%;
+  margin: 0;
+}
+.together form .primary {
+  width: auto;
+  margin: 0;
+}
+.calendar .requestGrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+}
+.airing img {
+  max-width: 170px;
+}
+.airing:only-child {
+  max-width: 780px;
+}
+.calendar .requestRow:only-child {
+  max-width: 760px;
+}
+.calendar .requestRow:only-child img {
+  max-width: 112px;
+}
+.calendar .requestRow:only-child > div {
+  flex: 1;
+}
+.calendar .airing span span {
+  font-weight: 400;
+}
+@media (max-width: 540px) {
+  .together form .primary {
+    width: 100%;
+  }
+}
+
+.syncWait {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  text-align: center;
+  width: max-content;
+  max-width: 94%;
+  display: grid;
+  gap: 10px;
+  padding: 16px 20px;
+  border-radius: 18px;
+  color: #fff;
+  background: #16171bf5;
+  border: 1px solid #ffffff20;
+  cursor: default;
+}
+.syncWait span {
+  color: #ccc;
+  font-size: 14px;
+}
+.syncWait div {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.syncWait button {
+  height: 38px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+@media (max-height: 440px) {
+  .syncWait {
+    top: 41%;
+    gap: 5px;
+    padding: 8px 12px;
+  }
+  .syncWait span {
+    display: none;
+  }
+}

@@ -1,10 +1,116 @@
 import { useSyncExternalStore } from "react";
 const de: Record<string, string> = {
+  "Waiting for other players…": "Warten auf die anderen Geräte …",
+  "Check the other device or reload the video for everyone.":
+    "Prüfe das andere Gerät oder lade das Video für alle neu.",
+  "Retry together": "Gemeinsam neu laden",
+  "Start anyway": "Trotzdem starten",
+  "Watch together": "Gemeinsam schauen",
+  "Watch together disconnected.": "Verbindung zu SyncPlay getrennt.",
+  "Jellyfin denied access to this group or video.":
+    "Jellyfin hat den Zugriff auf diese Gruppe oder das Video verweigert.",
+  "This group is not playing a supported video.":
+    "In dieser Gruppe läuft kein unterstütztes Video.",
+  "Choose a video from your library to play it for everyone in this group.":
+    "Wähle ein Video aus deiner Bibliothek, um es für alle in der Gruppe abzuspielen.",
+  "Leave group": "Gruppe verlassen",
+  "Create a group": "Gruppe erstellen",
+  "Create group": "Gruppe erstellen",
+  "Group name": "Gruppenname",
+  "Join a group": "Gruppe beitreten",
+  "No groups are open on this server.":
+    "Auf diesem Server gibt es keine offenen Gruppen.",
+  Join: "Beitreten",
+  Upcoming: "Demnächst",
+  "Upcoming requires a linked Seerr account.":
+    "Für „Demnächst“ ist ein verknüpftes Seerr-Konto erforderlich.",
+  "No upcoming requests found.": "Keine anstehenden Anfragen gefunden.",
+  "New series": "Neue Serien",
+  Today: "Heute",
+  "Search upcoming…": "Demnächst durchsuchen…",
+  "Could not load all upcoming dates.":
+    "Einige Termine konnten nicht geladen werden.",
+  "No upcoming releases found.":
+    "Keine anstehenden Veröffentlichungen gefunden.",
+  "Not in library": "Nicht in der Bibliothek",
+  "In library": "In der Bibliothek",
+
+  "Timer & framing": "Timer & Bildformat",
+  "Sleep timer": "Einschlaftimer",
+  "Timer on": "Timer aktiv",
+  "Pause at": "Pause um",
+  "End of video": "Am Videoende",
+  "Auto crop": "Automatisch zuschneiden",
+  "Black bars": "Schwarze Balken",
+  "Fit video": "Einpassen",
+  "Fill screen": "Bildschirm füllen",
+  "Fill and zoom crop the edges without stretching the picture.":
+    "Füllen und Zoomen schneiden Bildränder ab, ohne das Bild zu verzerren.",
+  "Audio delay": "Audioverzögerung",
+  "Negative plays audio earlier. Positive plays it later.":
+    "Negative Werte spielen den Ton früher ab, positive später.",
+  "Earlier audio requires direct play.":
+    "Früherer Ton erfordert Direktwiedergabe.",
+  "Find subtitles": "Untertitel suchen",
+  "Subtitle language": "Untertitelsprache",
+  "Still waiting for subtitle providers. You can close this panel and come back.":
+    "Die Untertitelanbieter antworten noch. Du kannst dieses Fenster schließen und später zurückkommen.",
+  "Subtitle search timed out. Try again later.":
+    "Die Untertitelsuche hat zu lange gedauert. Versuche es später erneut.",
+  "Subtitle added to Jellyfin.": "Untertitel zu Jellyfin hinzugefügt.",
+  "No subtitles found. Try another language.":
+    "Keine Untertitel gefunden. Versuche eine andere Sprache.",
+  "Exact match": "Exakter Treffer",
+  Request: "Anfragen",
+  Requests: "Anfragen",
+  "Search Seerr…": "Seerr durchsuchen…",
+  "Trending on Seerr": "Beliebt auf Seerr",
+  "Seerr is unavailable.": "Seerr ist nicht erreichbar.",
+  Pending: "Ausstehend",
+  Requested: "Angefragt",
+  "View seasons": "Staffeln anzeigen",
+  "Clear selection": "Auswahl aufheben",
+  "Select all missing": "Alle fehlenden auswählen",
+  "No season information available.": "Keine Staffelinformationen verfügbar.",
+  Missing: "Fehlt",
+  "Not yet listed": "Noch nicht gelistet",
+  Connected: "Verbunden",
+  Unavailable: "Nicht verfügbar",
+  "Account not linked": "Konto nicht verknüpft",
+  "Seerr disabled": "Seerr deaktiviert",
+  "Request movies and TV seasons from Seerr using your Jellyfin login.":
+    "Mit deinem Jellyfin-Konto kannst du Filme und Staffeln über Seerr anfragen.",
+  "Requires the Jellyfin Enhanced plugin on your server with Seerr enabled and your account linked. The Requests tab appears automatically once connected.":
+    "Dafür muss auf deinem Server das Plugin Jellyfin Enhanced installiert, Seerr aktiviert und dein Konto verknüpft sein. Sobald die Verbindung steht, erscheint der Tab „Anfragen“ automatisch.",
+  "Open Requests": "Anfragen öffnen",
+  "Check again": "Erneut prüfen",
+  "Partially available": "Teilweise verfügbar",
+  Available: "Verfügbar",
+  Deleted: "Gelöscht",
+  "Could not load request details.":
+    "Anfragedetails konnten nicht geladen werden.",
+  "Request not confirmed. Refresh to check availability and permissions.":
+    "Anfrage nicht bestätigt. Aktualisiere die Ansicht und prüfe Verfügbarkeit und Berechtigungen.",
+  "Request submitted": "Anfrage gesendet",
+  "Choose a season": "Staffel auswählen",
+  "No missing seasons": "Keine fehlenden Staffeln",
+  "All missing seasons": "Alle fehlenden Staffeln",
+  "Confirm request": "Anfrage bestätigen",
+  "No results": "Keine Ergebnisse",
+  "Search results": "Suchergebnisse",
+  Next: "Weiter",
+  Previous: "Zurück",
+  Reset: "Zurücksetzen",
+  "Loading…": "Lädt…",
+
   "Audio output": "Audioausgabe",
   "Windows default": "Windows-Standard",
-  "Device unavailable. Using Windows default.": "Gerät nicht verfügbar. Windows-Standard wird verwendet.",
-  "To list speakers, WebView2 may need microphone access. The app closes the microphone immediately.": "WebView2 benötigt eventuell Mikrofonzugriff, um Lautsprecher aufzulisten. Die App schließt das Mikrofon sofort wieder.",
-  "Allow microphone access to list devices": "Mikrofonzugriff für Geräteliste erlauben",
+  "Device unavailable. Using Windows default.":
+    "Gerät nicht verfügbar. Windows-Standard wird verwendet.",
+  "To list speakers, WebView2 may need microphone access. The app closes the microphone immediately.":
+    "WebView2 benötigt eventuell Mikrofonzugriff, um Lautsprecher aufzulisten. Die App schließt das Mikrofon sofort wieder.",
+  "Allow microphone access to list devices":
+    "Mikrofonzugriff für Geräteliste erlauben",
   "Could not list audio devices.": "Audiogeräte konnten nicht geladen werden.",
   "Could not load document.": "Dokument konnte nicht geladen werden.",
   "Source code": "Quellcode",
@@ -21,6 +127,24 @@ const de: Record<string, string> = {
   "Server management": "Serververwaltung",
   Libraries: "Bibliotheken",
   Downloads: "Downloads",
+  Chapters: "Kapitel",
+  Chapter: "Kapitel",
+  Sound: "Ton",
+  Videos: "Videos",
+  "Play now": "Jetzt abspielen",
+  "Dialogue enhancement": "Dialogverstärkung",
+  "Night mode": "Nachtmodus",
+  "Bring voices forward in the mix.": "Stimmen deutlicher hervorheben.",
+  "Soften loud peaks and lift quiet sounds.":
+    "Laute Spitzen dämpfen und leise Töne anheben.",
+  "Smart downloads": "Intelligente Downloads",
+  "Keep ahead": "Im Voraus laden",
+  episode: "Folge",
+  episodes: "Folgen",
+  "Remove finished smart downloads":
+    "Automatisch geladene Folgen nach dem Ansehen entfernen",
+  "Download upcoming unwatched episodes while you watch. Uses your current connection. Manual downloads are kept.":
+    "Lädt während der Wiedergabe die nächsten ungesehenen Folgen über die aktuelle Verbindung. Manuelle Downloads bleiben erhalten.",
   "Download folder": "Downloadordner",
   Dismiss: "Schließen",
   Downloaded: "Heruntergeladen",
@@ -42,6 +166,7 @@ const de: Record<string, string> = {
   "Show all": "Alle anzeigen",
   Resume: "Fortsetzen",
   Search: "Suche",
+  "Searching…": "Suche läuft…",
   Sort: "Sortierung",
   Settings: "Einstellungen",
   "Sign out": "Abmelden",
@@ -289,8 +414,8 @@ const de: Record<string, string> = {
   "Play queue": "Warteschlange",
   "Close queue": "Warteschlange schließen",
   "Remove from queue": "Aus Warteschlange entfernen",
-  "Next tracks":"Nächste Tonspuren",
-  "Previous tracks":"Vorherige Tonspuren",
+  "Next tracks": "Nächste Tonspuren",
+  "Previous tracks": "Vorherige Tonspuren",
   "Previous track": "Vorheriger Titel",
   "Retry song": "Titel erneut versuchen",
   "Play music": "Musik abspielen",

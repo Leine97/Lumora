@@ -89,6 +89,19 @@ export function useDownloads(
     folder: "",
     custom: false,
   });
+  const smartKey = "lumora.smart." + JSON.stringify([s.server, s.user]);
+  const [ahead, setAhead] = useState(() => {
+    const n = Number(localStorage.getItem(smartKey));
+    return [1, 3, 5].includes(n) ? n : 0;
+  });
+  const [clean, setClean] = useState(
+    () => localStorage.getItem(smartKey + ".clean") === "yes",
+  );
+  function smart(n: number) {
+    localStorage.setItem(smartKey, String(n));
+    setAhead(n);
+    if (!n) for (const j of jobs) if (j.item.smartDownload) cancel(j.item.Id);
+  }
   const [, redraw] = useState(0);
   const [jobs, queue] = useState<Job[]>([]);
   const active = useRef<{ id: string; cancelled: boolean } | undefined>(
@@ -208,6 +221,14 @@ export function useDownloads(
             RunTimeTicks,
             ProductionYear,
             UserData,
+            smartDownload: !!i.smartDownload,
+            Chapters: full.Chapters?.map(
+              ({ Name, StartPositionTicks, ImageTag }) => ({
+                Name,
+                StartPositionTicks,
+                ImageTag,
+              }),
+            ),
             MediaStreams: MediaStreams?.map(
               ({
                 Index,
@@ -251,6 +272,13 @@ export function useDownloads(
     await load();
   }
   return {
+    ahead,
+    smart,
+    clean,
+    cleanup: (value: boolean) => {
+      setClean(value);
+      localStorage.setItem(smartKey + ".clean", value ? "yes" : "no");
+    },
     catalog,
     jobs,
     add,
@@ -271,6 +299,46 @@ export function DownloadSettings({ d }: { d: Store }) {
         <HardDrive />
         Downloads
       </h2>
+      <section className="smartPrefs">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={!!d.ahead}
+            onChange={(e) => d.smart(e.target.checked ? 3 : 0)}
+          />
+          {tr("Smart downloads")}
+        </label>
+        {d.ahead > 0 && (
+          <>
+            <label>
+              {tr("Keep ahead")}
+              <select
+                value={d.ahead}
+                onChange={(e) => d.smart(+e.target.value)}
+              >
+                {[1, 3, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n} {tr(n === 1 ? "episode" : "episodes")}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={d.clean}
+                onChange={(e) => d.cleanup(e.target.checked)}
+              />
+              {tr("Remove finished smart downloads")}
+            </label>
+          </>
+        )}
+        <p>
+          {tr(
+            "Download upcoming unwatched episodes while you watch. Uses your current connection. Manual downloads are kept.",
+          )}
+        </p>
+      </section>
       <div>
         <div>
           <b>{tr("Download folder")}</b>
