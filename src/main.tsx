@@ -9,8 +9,20 @@ import { Globe, ChevronDown } from "lucide-react";
 import { useLanguage, setLanguage, german, tr } from "./i18n";
 import { watching, expiryMonths, expiryOptions } from "./watching";
 import { Playlists } from "./Playlists";
-import { MusicLibrary, MusicPage } from "./MusicLibrary";
+import {
+  read as readMusic,
+  save as saveMusic,
+  useOfflineMusic,
+} from "./musicData";
+import { MusicSettings } from "./MusicPanels";
+import {
+  PlaylistDialog,
+  MusicLibrary,
+  MusicPage,
+  MusicNav,
+} from "./MusicLibrary";
 import { useMusic, MusicBar } from "./MusicPlayer";
+import { Trash2 } from "lucide-react";
 import { Admin, RefreshMedia } from "./Admin";
 import { Music2, ShieldCheck } from "lucide-react";
 import { version } from "../package.json";
@@ -41,6 +53,9 @@ import { AudioPreferences } from "./AudioPreferences";
 import { useSpotlight } from "./spotlight";
 import {
   Pause,
+  Radio,
+  Pin,
+  PinOff,
   ChevronLeft,
   ChevronRight,
   Home,
@@ -148,7 +163,113 @@ function isPlaylistView(f: Item) {
     f.Name.trim().toLowerCase() === "playlists"
   );
 }
+const deletableMedia = (i: Item) =>
+  ["Series", "Movie", "Episode", "MusicVideo", "Video", "Audio"].includes(
+    i.Type,
+  );
+function ConfirmDelete({
+  s,
+  target,
+  cancel,
+  deleted,
+}: {
+  s: Session;
+  target: Item;
+  cancel: () => void;
+  deleted: () => void;
+}) {
+  const [busy, wait] = useState(false),
+    [error, fail] = useState("");
+  const modal = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    modal.current?.showModal();
+  }, []);
+  async function confirm() {
+    if (busy) return;
+    wait(true);
+    fail("");
+    try {
+      await api(s, "/AdminMedia/" + target.Id, {}, "DELETE", {
+        Type: target.Type,
+        Name: target.Name,
+        EntireSeries: target.Type === "Series",
+      });
+      deleted();
+    } catch (e) {
+      fail(String(e));
+      wait(false);
+    }
+  }
+  return (
+    <dialog
+      className="playlistDialog confirmDelete"
+      ref={modal}
+      aria-labelledby="delete-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) cancel();
+      }}
+    >
+      <h2 id="delete-title">
+        {tr(
+          target.Type === "Series"
+            ? "Delete entire series?"
+            : "Delete from Jellyfin?",
+        )}
+      </h2>
+      <strong>{fullName(target)}</strong>
+      <p>
+        {episode(target) ||
+          [target.Artists?.join(", "), target.Album, target.ProductionYear]
+            .filter(Boolean)
+            .join(" · ")}
+      </p>
+      <p>
+        {tr(
+          target.Type === "Series"
+            ? "This permanently deletes all seasons, episodes and their files from the server for everyone."
+            : "This permanently deletes the media files for this item from the server for everyone. This can include multiple versions.",
+        )}
+      </p>
+      {error && <p role="alert">{tr(error)}</p>}
+      <footer>
+        <button
+          autoFocus
+          className="secondary"
+          disabled={busy}
+          onClick={cancel}
+        >
+          {tr("Cancel")}
+        </button>
+        <button className="primary" disabled={busy} onClick={confirm}>
+          <Trash2 />
+          {tr(
+            busy
+              ? "Deleting…"
+              : target.Type === "Series"
+                ? "Delete series"
+                : "Delete",
+          )}
+        </button>
+      </footer>
+    </dialog>
+  );
+}
+type MediaTarget = {
+  i: Item;
+  row?: Row;
+  episodes?: Item[];
+  details?: boolean;
+  start?: () => void;
+  open?: () => void;
+  pin?: () => void;
+  pinned?: boolean;
+  radio?: () => void;
+};
+type Popup = MediaTarget & { x: number; y: number };
 type Context = {
+  mediaMenu: (event: React.MouseEvent, target: MediaTarget) => void;
+  askDelete?: (i: Item) => void;
   mark: (target: Item, played: boolean, children?: Item[]) => Promise<void>;
   removeFrom: (i: Item, row: Row) => Promise<void>;
   seerr: string;
@@ -370,6 +491,126 @@ function SaveVideo({
     </button>
   );
 }
+function MediaActions({ target, close }: { target: Popup; close: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { data, go, play, mark, removeFrom, change, askDelete, s, warn } =
+    useApp();
+  const { row, episodes, details, start, open, pin, pinned, radio } = target;
+  const i = data(target.i),
+    series = i.Type === "Series",
+    video =
+      series || ["Episode", "Movie", "Video", "MusicVideo"].includes(i.Type);
+  const watched = !row && !!i.UserData?.Played,
+    liked = i.UserData?.IsFavorite;
+  React.useLayoutEffect(() => {
+    const el = ref.current!;
+    el.showPopover();
+    el.style.left =
+      Math.max(8, Math.min(target.x, innerWidth - el.offsetWidth - 8)) + "px";
+    el.style.top =
+      Math.max(8, Math.min(target.y, innerHeight - el.offsetHeight - 8)) + "px";
+    el.querySelector("button")?.focus({ preventScroll: true });
+    const dismiss = () => {
+      if (!el.matches(":popover-open")) close();
+    };
+    el.addEventListener("toggle", dismiss);
+    return () => el.removeEventListener("toggle", dismiss);
+  }, [target]);
+  async function watch() {
+    try {
+      const children = series
+        ? (episodes ?? (await seriesEpisodes(s, i.Id)))
+        : undefined;
+      await mark(i, !watched, children);
+    } catch (e) {
+      warn(e);
+    }
+  }
+  return (
+    <div
+      ref={ref}
+      className="videoMenu"
+      popover="auto"
+      onClick={() => ref.current?.hidePopover()}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {video && (
+        <button onClick={start ?? (() => play(i))}>
+          <Play />
+          {tr("Play")}
+        </button>
+      )}
+      {row && (
+        <button onClick={() => removeFrom(i, row)}>
+          <X />
+          {tr("Remove from")} {tr(row)}
+        </button>
+      )}
+      {video && (
+        <button onClick={watch}>
+          {watched ? <EyeOff /> : <Check />}
+          {tr(
+            series
+              ? watched
+                ? "Mark series unwatched"
+                : "Mark series watched"
+              : watched
+                ? "Mark unwatched"
+                : "Mark watched",
+          )}
+        </button>
+      )}
+      <button onClick={() => change(i, "IsFavorite")}>
+        <Heart fill={liked ? "currentColor" : "none"} />
+        {tr(liked ? "Remove from favorites" : "Add to favorites")}
+      </button>
+      {radio && (
+        <button onClick={radio}>
+          <Radio />
+          {tr("Start radio")}
+        </button>
+      )}
+      {pin && (
+        <button onClick={pin}>
+          {pinned ? <PinOff /> : <Pin />}
+          {tr(pinned ? "Unpin from sidebar" : "Pin to sidebar")}
+        </button>
+      )}
+      <SaveVideo i={i} menu />
+      {i.SeriesId && (
+        <button
+          onClick={() =>
+            go({
+              title: fullName(i),
+              detail: { Id: i.SeriesId!, Name: fullName(i), Type: "Series" },
+            })
+          }
+        >
+          <Tv />
+          {tr("View series")}
+        </button>
+      )}
+      {!details && (
+        <button onClick={open ?? (() => go({ title: i.Name, detail: i }))}>
+          <Info />
+          {tr(
+            i.Type === "BoxSet"
+              ? "Open collection"
+              : i.Type === "Playlist"
+                ? "Open playlist"
+                : "Details",
+          )}
+        </button>
+      )}
+      {askDelete && deletableMedia(i) && (
+        <button className="deleteMedia" onClick={() => askDelete(i)}>
+          <Trash2 />
+          {tr("Delete from server")}
+        </button>
+      )}
+    </div>
+  );
+}
 function Card({
   value,
   wide = false,
@@ -379,8 +620,7 @@ function Card({
   wide?: boolean;
   row?: Row;
 }) {
-  const menu = useRef<HTMLDivElement>(null);
-  const { go, play, data, s, mark, removeFrom } = useApp(),
+  const { go, play, data, mediaMenu } = useApp(),
     i = data(value),
     played = i.UserData?.Played,
     pct = progress(i),
@@ -392,52 +632,8 @@ function Card({
   return (
     <div
       className={"card " + (wide ? "wide" : "")}
-      onContextMenu={(e) => {
-        const popup = menu.current;
-        if (!popup) return;
-        e.preventDefault();
-        popup.showPopover();
-        popup.style.left =
-          Math.max(
-            8,
-            Math.min(e.clientX, window.innerWidth - popup.offsetWidth - 8),
-          ) + "px";
-        popup.style.top =
-          Math.max(
-            8,
-            Math.min(e.clientY, window.innerHeight - popup.offsetHeight - 8),
-          ) + "px";
-        popup.querySelector("button")?.focus();
-      }}
+      onContextMenu={(e) => mediaMenu(e, { i, row, open })}
     >
-      {!s.demo && ["Movie", "Episode"].includes(i.Type) && (
-        <div
-          ref={menu}
-          className="videoMenu"
-          popover="auto"
-          onClick={() => menu.current?.hidePopover()}
-        >
-          <button onClick={() => play(i)}>
-            <Play />
-            {tr("Play")}
-          </button>
-          {row && (
-            <button onClick={() => removeFrom(i, row)}>
-              <X />
-              {tr("Remove from")} {tr(row)}
-            </button>
-          )}
-          <button onClick={() => mark(i, row ? true : !played)}>
-            {played && !row ? <EyeOff /> : <Check />}
-            {played && !row ? tr("Mark unwatched") : tr("Mark watched")}
-          </button>
-          <SaveVideo i={i} menu />
-          <button onClick={open}>
-            <Info />
-            Details
-          </button>
-        </div>
-      )}
       <div className="picture">
         <button
           className="imageButton"
@@ -471,25 +667,23 @@ function Card({
           </div>
         )}
       </div>
-      {!s.demo && ["Movie", "Episode"].includes(i.Type) && (
-        <button
-          className="mobileOnly cardMenu"
-          aria-label={tr("More options for ") + fullName(i)}
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            e.currentTarget.dispatchEvent(
-              new MouseEvent("contextmenu", {
-                bubbles: true,
-                cancelable: true,
-                clientX: r.right,
-                clientY: r.bottom,
-              }),
-            );
-          }}
-        >
-          <Ellipsis />
-        </button>
-      )}
+      <button
+        className="mobileOnly cardMenu"
+        aria-label={tr("More options for ") + fullName(i)}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          e.currentTarget.dispatchEvent(
+            new MouseEvent("contextmenu", {
+              bubbles: true,
+              cancelable: true,
+              clientX: r.right,
+              clientY: r.bottom,
+            }),
+          );
+        }}
+      >
+        <Ellipsis />
+      </button>
       <button className="caption" onClick={open}>
         <b>{fullName(i)}</b>
         <span>
@@ -564,7 +758,7 @@ function Rail({
   );
 }
 function Spotlight({ items }: { items: Item[] }) {
-  const { go, data, play, spotlight, playing } = useApp();
+  const { go, data, play, spotlight, playing, mediaMenu } = useApp();
   // Draw without replacement. Keep the dots in library order for manual selection.
   const [index, select] = useState(() =>
     Math.floor(Math.random() * items.length),
@@ -616,6 +810,7 @@ function Spotlight({ items }: { items: Item[] }) {
     <section
       ref={bar}
       className="hero spotlight"
+      onContextMenu={(e) => mediaMenu(e, { i })}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
@@ -732,6 +927,8 @@ function Landing({ library: h }: { library: typeof homeData }) {
 function Details({ value }: { value: Item }) {
   const {
       admin,
+      mediaMenu,
+      askDelete,
       subtitlesAllowed,
       reload,
       downloads,
@@ -846,7 +1043,16 @@ function Details({ value }: { value: Item }) {
   const target = series ? first : i;
   return (
     <>
-      <section className="hero details">
+      <section
+        className="hero details"
+        onContextMenu={(e) =>
+          mediaMenu(e, {
+            i,
+            details: true,
+            episodes: loading ? undefined : all,
+          })
+        }
+      >
         <Cover i={i} wide large />
         <div className="copy">
           <small>
@@ -886,6 +1092,15 @@ function Details({ value }: { value: Item }) {
       </section>
       <div className="synopsis">
         {i.Overview && <p>{i.Overview}</p>}
+        {askDelete && deletableMedia(i) && (
+          <button
+            className="secondary deleteMedia"
+            onClick={() => askDelete(i)}
+          >
+            <Trash2 />
+            {tr("Delete from server")}
+          </button>
+        )}
         {subtitlesAllowed && ["Movie", "Episode"].includes(i.Type) && (
           <>
             <button
@@ -958,7 +1173,11 @@ function Details({ value }: { value: Item }) {
             : eps.length === 0
               ? tr("No episodes available.")
               : visible.map((v) => (
-                  <div key={v.Id} className="episode">
+                  <div
+                    key={v.Id}
+                    className="episode"
+                    onContextMenu={(e) => mediaMenu(e, { i: v })}
+                  >
                     <button onClick={() => play(v)}>
                       <Cover i={v} wide />
                       <div>
@@ -970,6 +1189,15 @@ function Details({ value }: { value: Item }) {
                       <span>{length(seconds(v))}</span>
                     </button>
                     <SaveVideo i={v} row />
+                    {askDelete && (
+                      <button
+                        className="icon deleteMedia"
+                        title={tr("Delete from server")}
+                        onClick={() => askDelete(v)}
+                      >
+                        <Trash2 />
+                      </button>
+                    )}
                     <button
                       title={
                         v.UserData?.Played
@@ -1530,7 +1758,9 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
     clearTimeout(notice.current);
     notice.current = window.setTimeout(() => msg(""), 5200);
   }, []);
-  const m = useMusic();
+  const downloads = useDownloads(s, warn, !!playing, refresh);
+  useOfflineMusic(s, downloads, refresh);
+  const m = useMusic(s, warn);
   const [access, allowGroup] = useState("");
   const [group, displayGroup] = useState<Room["group"]>();
   const [room] = useState(
@@ -1554,7 +1784,41 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
   const [admin, grant] = useState(false),
     [musicLibraries, libraries] = useState<Item[]>([]);
   const reload = () => bump((n) => n + 1);
+  const offlineMusic = !!downloads.catalog.list.some(
+    (r) => r.item.Type === "Audio" && r.available,
+  );
+  const musicViews =
+    musicLibraries.length || !offlineMusic
+      ? musicLibraries
+      : readMusic<Item[]>(s, "libraries", [
+          { Name: "Music", Id: "", Type: "CollectionFolder" },
+        ]);
+  useEffect(() => {
+    if (musicLibraries.length)
+      saveMusic(
+        s,
+        "libraries",
+        musicLibraries.map(({ Id, Name, Type }) => ({ Id, Name, Type })),
+      );
+  }, [musicLibraries]);
+  const [deleteTarget, requestDeletion] = useState<Item>();
+  const askDelete = admin && !s.demo ? requestDeletion : undefined;
+  const [popup, setPopup] = useState<Popup>();
+  const mediaMenu: Context["mediaMenu"] = (e, target) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const box = e.currentTarget.getBoundingClientRect();
+    const keyboard = !e.clientX && !e.clientY;
+    setPopup({
+      ...target,
+      x: keyboard ? box.left + 16 : e.clientX,
+      y: keyboard ? box.top + 16 : e.clientY,
+    });
+  };
   const musicProps = {
+    mediaMenu,
+    askDelete,
+    downloads,
     s,
     m,
     data,
@@ -1562,7 +1826,13 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
     warn,
   };
   function musicPage(music: MusicPage) {
-    go({ title: music.library.Name, music });
+    go({
+      title: music.library.Name,
+      music:
+        !musicLibraries.length && offlineMusic && !music.tab && !music.detail
+          ? { ...music, tab: "Downloads" }
+          : music,
+    });
   }
   async function openPlaylist(item: Item) {
     try {
@@ -1587,7 +1857,6 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
       warn(e);
     }
   }
-  const downloads = useDownloads(s, warn, !!playing, refresh);
   useUpdateBlock(
     !!playing || !m.paused || downloads.jobs.some((j) => !j.error),
   );
@@ -1639,7 +1908,10 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
       delete window.lumoraBack;
     };
   });
+  const rememberedScroll = useRef(new WeakMap<Page, number>());
   function go(p: Page) {
+    if (page.music && content.current)
+      rememberedScroll.current.set(page, content.current.scrollTop);
     if (tv) rememberTVFocus(page, q);
     setMore(false);
     if (compact()) m.show(null);
@@ -1666,7 +1938,7 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
     }
   }
   function data(i: Item) {
-    const local = localProgress(s, i.Id);
+    const local = i.Type === "Audio" ? null : localProgress(s, i.Id);
     if (local)
       return {
         ...i,
@@ -1799,6 +2071,22 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
   useEffect(() => {
     content.current?.scrollTo(0, 0);
     if (tv) restoreTVFocus(page, q);
+    const y = rememberedScroll.current.get(page),
+      el = content.current;
+    if (!tv && y && el && !q) {
+      const observer = new MutationObserver(() => {
+        if (el.scrollHeight - el.clientHeight >= y) {
+          el.scrollTop = y;
+          observer.disconnect();
+        }
+      });
+      observer.observe(el, { childList: true, subtree: true });
+      const t = setTimeout(() => observer.disconnect(), 3500);
+      return () => {
+        clearTimeout(t);
+        observer.disconnect();
+      };
+    }
   }, [page, q]);
   useEffect(() => {
     if (playing) return;
@@ -1822,7 +2110,15 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
     let alive = true;
     fail("");
     wait(true);
-    const watchJob = watching(s, () => alive, warn).then((resume) => {
+    const watchJob = watching(
+      s,
+      () => alive,
+      warn,
+      (resume) => {
+        if (alive)
+          home((old) => (old.resume.length ? old : { ...old, resume }));
+      },
+    ).then((resume) => {
       if (alive) home((old) => ({ ...old, resume }));
     });
     if (s.demo) {
@@ -1959,6 +2255,8 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
         change,
         mark,
         removeFrom,
+        mediaMenu,
+        askDelete,
         refresh,
         warn,
         spotlight,
@@ -1971,7 +2269,15 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
         playing: !!playing,
       }}
     >
-      <div className={"app" + (m.current && !playing ? " withMusic" : "")}>
+      <div
+        className={"app" + (m.current && !playing ? " withMusic" : "")}
+        onContextMenu={(e) => {
+          if (e.target instanceof HTMLImageElement) e.preventDefault();
+        }}
+      >
+        {popup && (
+          <MediaActions target={popup} close={() => setPopup(undefined)} />
+        )}
         {more && (
           <button
             className="mobileOnly menuShade"
@@ -1982,41 +2288,55 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
         <nav className={more ? "menuOpen" : ""}>
           {logo}
           <div className="links">
-            {sections.slice(0, 4).map(([v]) => link(v))}
-            {musicLibraries.map((f) => (
-              <button
-                key={f.Id}
-                className={page.music?.library.Id === f.Id ? "selected" : ""}
-                onClick={() => musicPage({ library: f })}
-              >
-                <Music2 />
-                <span>{f.Name}</span>
-              </button>
-            ))}
-            <small>{tr("YOUR SHELF")}</small>
-            {seerr === "Connected" && link("Upcoming")}
-            {["CreateAndJoinGroups", "JoinGroups"].includes(access) &&
-              link("Watch together")}
-            {seerr === "Connected" && link("Requests")}
-            {sections
-              .slice(4)
-              .filter(([v]) => !s.demo || v !== "Downloads")
-              .map(([v]) => link(v))}
-            {!s.demo &&
-              link(
-                "Playlists",
-                folders.find(isPlaylistView) ?? {
-                  Id: "lumora-playlists",
-                  Type: "PlaylistsFolder",
-                  Name: "Playlists",
-                },
-              )}
-            {!!folders.some((f) => !isPlaylistView(f)) && (
-              <small>{tr("LIBRARIES")}</small>
+            {page.music ? (
+              <MusicNav
+                s={s}
+                page={page.music}
+                libraries={musicViews}
+                go={musicPage}
+                exit={() => go({ title: "Home" })}
+              />
+            ) : (
+              <>
+                {sections.slice(0, 4).map(([v]) => link(v))}
+                {musicViews.map((f) => (
+                  <button
+                    key={f.Id}
+                    className={
+                      page.music?.library.Id === f.Id ? "selected" : ""
+                    }
+                    onClick={() => musicPage({ library: f })}
+                  >
+                    <Music2 />
+                    <span>{f.Name}</span>
+                  </button>
+                ))}
+                <small>{tr("YOUR SHELF")}</small>
+                {seerr === "Connected" && link("Upcoming")}
+                {["CreateAndJoinGroups", "JoinGroups"].includes(access) &&
+                  link("Watch together")}
+                {seerr === "Connected" && link("Requests")}
+                {sections
+                  .slice(4)
+                  .filter(([v]) => !s.demo || v !== "Downloads")
+                  .map(([v]) => link(v))}
+                {!s.demo &&
+                  link(
+                    "Playlists",
+                    folders.find(isPlaylistView) ?? {
+                      Id: "lumora-playlists",
+                      Type: "PlaylistsFolder",
+                      Name: "Playlists",
+                    },
+                  )}
+                {!!folders.some((f) => !isPlaylistView(f)) && (
+                  <small>{tr("LIBRARIES")}</small>
+                )}
+                {folders
+                  .filter((f) => !isPlaylistView(f))
+                  .map((f) => link(f.Name, f))}
+              </>
             )}
-            {folders
-              .filter((f) => !isPlaylistView(f))
-              .map((f) => link(f.Name, f))}
           </div>
           <button className="profile" onClick={() => go({ title: "Settings" })}>
             <Avatar s={s} id={s.user} name={s.name} tag={avatarTag} />
@@ -2030,10 +2350,10 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
           aria-label={tr("Main")}
         >
           {sections.slice(0, 3).map(([v]) => link(v))}
-          {musicLibraries.length ? (
+          {musicViews.length ? (
             <button
               className={page.music ? "selected" : ""}
-              onClick={() => musicPage({ library: musicLibraries[0] })}
+              onClick={() => musicPage({ library: musicViews[0] })}
             >
               <Music2 />
               <span>{tr("Music")}</span>
@@ -2146,6 +2466,7 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
               <Requests s={s} query={q.trim()} key={refresh + ":" + q.trim()} />
             ) : page.playlists ? (
               <Playlists
+                mediaMenu={mediaMenu}
                 key={page.videoList?.Id ?? "hub"}
                 s={s}
                 selected={page.videoList}
@@ -2174,7 +2495,11 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
             ) : page.detail ? (
               <Details key={page.detail.Id} value={page.detail} />
             ) : !page.folder && page.title === "Downloads" ? (
-              <Downloads d={downloads} play={play} data={data} />
+              <Downloads
+                d={downloads}
+                play={(i) => (i.Type === "Audio" ? m.play([i]) : play(i))}
+                data={data}
+              />
             ) : page.title === "Home" ? (
               problem ? (
                 <div className="empty">
@@ -2269,25 +2594,58 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
             )}
           </main>
         </div>
+        {askDelete && deleteTarget && (
+          <ConfirmDelete
+            s={s}
+            target={deleteTarget}
+            cancel={() => requestDeletion(undefined)}
+            deleted={() => {
+              const id = deleteTarget.Id;
+              requestDeletion(undefined);
+              if (page.detail?.Id === id)
+                nav((old) =>
+                  old.length > 1 ? old.slice(0, -1) : [{ title: "Home" }],
+                );
+              if (deleteTarget.Type === "Audio") m.discard(id);
+              reload();
+              warn(tr("Deleted from Jellyfin"));
+            }}
+          />
+        )}
+        {!!m.adding.length && (
+          <PlaylistDialog s={s} m={m} warn={warn} refresh={reload} />
+        )}
+        {m.panel === "settings" && <MusicSettings s={s} m={m} />}
         {m.current && (
           <MusicBar
             {...musicProps}
             video={!!playing}
             openAlbum={(i) => {
-              const library =
-                musicLibraries.find((f) => f.Id === i.musicLibraryId) ||
-                musicLibraries[0];
+              m.show(null);
+              const library = musicLibraries.find(
+                (f) => f.Id === i.musicLibraryId,
+              ) ||
+                musicLibraries[0] || {
+                  Id: "",
+                  Type: "CollectionFolder",
+                  Name: "Music",
+                };
               if (library)
                 musicPage({
                   library,
-                  detail: i.AlbumId
-                    ? {
-                        Id: i.AlbumId,
-                        Name: i.Album || i.Name,
-                        Type: "MusicAlbum",
-                        AlbumArtist: i.AlbumArtist,
-                      }
-                    : undefined,
+                  detail:
+                    i.Type === "MusicArtist" || i.Type === "MusicAlbum"
+                      ? i
+                      : i.AlbumId
+                        ? {
+                            Id: i.AlbumId,
+                            Name: i.Album || i.Name,
+                            Type: "MusicAlbum",
+                            AlbumArtist: i.AlbumArtist,
+                            AlbumArtists: i.AlbumArtists,
+                            ArtistItems: i.ArtistItems,
+                          }
+                        : undefined,
                 });
             }}
           />

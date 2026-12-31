@@ -1,0 +1,799 @@
+.musicHub {
+  min-width: 0;
+  padding-bottom: 24px;
+}
+.musicHeading,
+.trackFilter,
+.musicNumbers,
+.panelRows > div,
+.disc,
+.quickMusic button,
+.trackHead,
+.mixMaker > div,
+.musicMenu > label,
+.musicQueue label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.musicHeading h1 {
+  margin: 0 auto 0 0;
+}
+.musicHeading,
+.musicHub section,
+.mixMaker,
+.panelRows {
+  margin-bottom: 26px;
+}
+.musicHub h2 {
+  justify-content: space-between;
+}
+.musicHub .musicHero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(18px, 3cqw, 38px);
+  background: #19191c;
+  gap: 3cqw;
+}
+.musicWash {
+  position: absolute;
+  inset: -10%;
+  width: 120%;
+  height: 120%;
+  object-fit: cover;
+  filter: blur(48px) saturate(1.5);
+  opacity: 0.54;
+  z-index: -2;
+  pointer-events: none;
+}
+.musicHero:after,
+.nowMusic:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(170deg, #0d0e1120, #101114df);
+  pointer-events: none;
+}
+.musicHero h1 {
+  font-size: clamp(26px, 5.4cqw, 76px);
+  line-height: 1.04;
+  letter-spacing: -0.05em;
+}
+.musicHero p {
+  font-size: 13px;
+  color: #ddd;
+  margin-top: 8px;
+}
+.musicHero .icon[aria-pressed="true"],
+.musicCached,
+.editQueue .on b,
+.nowMusic .icon.on,
+.musicHub [aria-pressed="true"].secondary {
+  color: var(--accent);
+}
+.musicPin .sleeve {
+  width: 30px;
+}
+.musicHub .musicTabs {
+  gap: 7px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 3px;
+  margin: 0 0 18px;
+}
+.musicTabs button {
+  flex: none;
+}
+.musicHub .musicTabs button[aria-pressed="true"] {
+  background: #fafafa;
+  color: #121212;
+}
+.quickMusic,
+.musicNumbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 22px;
+}
+.quickMusic:empty {
+  display: none;
+}
+.musicHub .songRow {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 58px;
+}
+.musicHub .musicHero .icon:hover,
+.musicHub .icon:focus-visible {
+  background: #ffffff1a;
+}
+@media (max-width: 899px), (pointer: coarse) {
+  .musicHub .musicHero > div > div {
+    max-width: 380px;
+    margin-inline: auto;
+    gap: 6px;
+  }
+  .musicHub .musicHero > div > div:has(.primary) {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    justify-items: center;
+  }
+  .musicHub .musicHero > div > div .primary,
+  .musicHub .musicHero > div > div .secondary {
+    grid-column: span 3;
+    width: 100%;
+    margin: 0 !important;
+  }
+  .musicHub .musicHero > div > div .icon {
+    width: 100%;
+    min-width: 0;
+  }
+}
+.quickMusic button,
+.musicNumbers > div {
+  background: #ffffff0d;
+  overflow: hidden;
+  border-radius: 8px;
+  justify-content: start;
+  padding-right: 10px;
+}
+.quickMusic button:hover,
+.musicMenu > div button:hover,
+.editQueue > div:hover,
+.songRow.picked {
+  background: #ffffff16;
+}
+.quickMusic .sleeve {
+  width: 58px;
+  border-radius: 0;
+}
+.quickMusic b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-right: auto;
+}
+.quickMusic svg {
+  color: var(--accent);
+}
+.musicNumbers > div {
+  padding: 18px;
+  color: var(--muted);
+}
+.musicNumbers strong {
+  display: block;
+  color: white;
+  font-size: 30px;
+  margin-bottom: 6px;
+}
+.panelRows > div {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+}
+.panelRows > div > :first-child {
+  margin-right: auto;
+}
+.albumGrid .musicTile {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 206px;
+}
+.albumGrid.asRows .musicTile {
+  contain-intrinsic-size: auto 48px;
+}
+.musicTile,
+.songMain,
+.trackTitle,
+.musicMenu input,
+.mixMaker input {
+  min-width: 0;
+}
+.musicTile .tileMain,
+.trackTitle {
+  width: 100%;
+  display: block;
+  text-align: left;
+}
+.musicTile b {
+  font-size: 15px;
+}
+.musicTile .sleeve,
+.trackCover {
+  transition: filter 0.15s;
+}
+.musicTile .tileMain:hover .sleeve {
+  filter: brightness(1.16);
+}
+.albumGrid.asRows {
+  display: block;
+}
+.asRows .musicTile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 7px 0;
+}
+.asRows .tileMain {
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  width: 58%;
+}
+.asRows .tileMain b {
+  margin: 0;
+}
+.asRows .sleeve {
+  width: 48px;
+}
+.artistLinks {
+  color: #c3c4ca;
+  font-size: 13px;
+}
+.artistLinks button {
+  display: inline;
+  color: inherit;
+  font: inherit;
+  white-space: normal;
+  text-align: inherit;
+}
+.artistLinks button:hover,
+.songAlbum:not(:disabled):hover,
+.songText .trackTitle:hover {
+  color: white;
+  text-decoration: underline;
+}
+.songMain .artistLinks,
+.songText .artistLinks {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 3px;
+  font-size: 12px;
+}
+.songMain .artistLinks button,
+.songText .artistLinks button {
+  white-space: nowrap;
+}
+.musicHero .artistLinks,
+.nowMusic .artistLinks {
+  font-size: 16px;
+  color: white;
+  font-weight: 650;
+}
+.trackCover {
+  position: relative;
+  flex: none;
+}
+.trackCover > svg {
+  position: absolute;
+  opacity: 0;
+}
+.trackCover:hover .sleeve,
+.trackCover:focus-visible .sleeve {
+  filter: brightness(0.5);
+}
+.trackCover:hover > svg,
+.trackCover:focus-visible > svg {
+  opacity: 1;
+}
+.trackNum,
+.trackHead button {
+  width: 28px;
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.trackHead {
+  padding: 8px 10px 12px;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.trackHead span:first-of-type {
+  flex: 1;
+}
+.trackHead span:last-of-type {
+  width: 24%;
+}
+.trackHead svg:last-child {
+  margin: 0 49px 0 184px;
+}
+.disc {
+  font-size: 14px;
+  color: var(--muted);
+  padding: 10px;
+}
+.trackFilter,
+.mixMaker > div {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  gap: 9px;
+}
+.trackFilter input,
+.musicHub .musicActions input,
+.mixMaker input:not([type="checkbox"]),
+.editQueue input[type="search"],
+.trackFilter select,
+.musicPreferences select {
+  height: 39px;
+  background: #ffffff0b;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: #eee;
+  font-size: 13px;
+  padding: 0 12px;
+  min-width: 0;
+}
+.trackFilter select,
+.musicPreferences select {
+  padding-right: 34px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23ccc' stroke-width='1.8' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E");
+  background-position: right 12px center;
+  background-repeat: no-repeat;
+  max-width: 100%;
+}
+.trackFilter option,
+.musicPreferences option {
+  background: #202125;
+}
+.trackFilter input {
+  margin-right: auto;
+  width: min(100%, 260px);
+}
+.mixMaker label {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mixMaker label:has(input:not([type="checkbox"])) {
+  flex: 1 1 152px;
+  display: grid;
+  gap: 6px;
+}
+.artistBio {
+  white-space: pre-line;
+  line-height: 1.65;
+  max-width: 75ch;
+}
+.musicMenu {
+  max-height: 88dvh;
+  overflow: auto;
+}
+.musicMenu > div button {
+  justify-content: start;
+  gap: 12px;
+  padding: 12px;
+  width: 100%;
+  border-radius: 8px;
+  text-align: left;
+}
+.musicMenu > div {
+  margin-top: 14px;
+}
+.musicMenu > label,
+.musicQueue label {
+  font-size: 14px;
+  margin: 14px 0;
+}
+.musicMenu > label select,
+.musicMenu > label input[type="range"] {
+  margin-left: auto;
+}
+.musicQueue.editQueue {
+  width: min(420px, 100vw - 20px);
+}
+.editQueue h2 {
+  z-index: 1;
+}
+.editQueue > div {
+  gap: 5px;
+  border-radius: 8px;
+}
+.editQueue > div > button:first-child {
+  flex: none;
+}
+.editQueue .icon {
+  width: 29px;
+  height: 32px;
+}
+.editQueue .secondary {
+  font-size: 12px;
+  padding: 0 12px;
+}
+.editQueue input[type="search"] {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.musicArt.nowMusic {
+  isolation: isolate;
+  cursor: auto;
+  flex-direction: row;
+  gap: 6vw;
+  background: #131416;
+  overflow: hidden;
+  padding: 24px;
+}
+.nowMusic .sleeve {
+  width: min(36vw, calc(100dvh - var(--player-height) - 235px));
+  margin: auto;
+}
+.nowCover {
+  max-width: 48vw;
+}
+.nowCover h2 {
+  display: block;
+  margin: 20px auto 5px;
+  overflow-wrap: anywhere;
+}
+.nowCover .trackTitle {
+  text-align: center;
+  margin: 6px 0;
+}
+.nowCover p {
+  font-size: 12px;
+}
+.nowCover .musicActions {
+  justify-content: center;
+  margin: 10px auto 0;
+}
+.musicLyrics {
+  position: relative;
+  width: min(42vw, 650px);
+  height: 78%;
+  overflow: auto;
+  mask-image: linear-gradient(transparent, black 12%, black 88%, transparent);
+  padding-block: 18vh;
+  scrollbar-width: none;
+}
+.musicLyrics button {
+  justify-content: start;
+  text-align: left;
+  font-size: clamp(20px, 2.4vw, 36px);
+  line-height: 1.25;
+  font-weight: 750;
+  color: #ffffff80;
+  padding: 9px 0;
+  opacity: 1;
+}
+.musicLyrics button[aria-current="true"],
+.musicLyrics button:hover {
+  color: white;
+}
+@media (min-width: 900px) and (pointer: fine) {
+  .musicHub > .musicTabs:first-child {
+    display: none;
+  }
+}
+@container (max-width:890px) {
+  .songRow .rowExtra,
+  .trackHead span:last-of-type,
+  .songRow .songAlbum {
+    display: none;
+  }
+  .trackHead svg:last-child {
+    margin-left: auto;
+  }
+  .quickMusic {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .musicArt.nowMusic {
+    flex-direction: column;
+    justify-content: safe center;
+    padding: 18px;
+    overflow: auto;
+    gap: 14px;
+  }
+  .nowMusic .musicWash {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .nowMusic .icon {
+    z-index: 1;
+  }
+  .nowMusic .sleeve {
+    width: min(59vw, max(100px, 100dvh - 500px));
+  }
+  .nowMusic .nowCover {
+    max-width: 100%;
+  }
+  .nowMusic:has(.musicLyrics) .sleeve {
+    width: 90px;
+  }
+  .nowCover h2 {
+    font-size: 20px;
+    margin-top: 9px;
+  }
+  .nowMusic .musicLyrics {
+    width: 100%;
+    min-height: 130px;
+    padding-block: 70px;
+  }
+  .trackFilter input {
+    width: 100%;
+  }
+  .trackFilter select {
+    flex: 1;
+    min-width: 110px;
+  }
+  .musicHub .musicHero .icon,
+  .editQueue .icon,
+  .nowCover .icon {
+    padding: 0;
+  }
+  .musicNumbers > div {
+    font-size: 11px;
+    padding: 10px;
+  }
+  .quickMusic .sleeve {
+    width: 46px;
+  }
+  .quickMusic button {
+    gap: 7px;
+    font-size: 12px;
+  }
+  .quickMusic button > svg,
+  .songRow .rowExtra,
+  .trackHead > svg {
+    display: none;
+  }
+  .musicHub .trackNum,
+  .trackHead button {
+    width: 21px;
+  }
+  .musicHub .songMain {
+    gap: 8px;
+  }
+}
+
+.musicHub .mixMaker {
+  padding: 18px;
+  border-radius: 16px;
+  background: #ffffff06;
+  border: 1px solid var(--line);
+  margin-bottom: 20px;
+}
+.musicHub .mixMaker .musicTabs {
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  padding: 0;
+}
+.musicHub .mixMaker .musicTabs button {
+  gap: 7px;
+}
+.musicHub .mixMaker label:not(:has(input[type="checkbox"])) {
+  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.musicHub .mixMaker label:has(input[type="checkbox"]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: row;
+  gap: 7px;
+  border-radius: 20px;
+  background: #ffffff0b;
+  padding: 9px 13px;
+  cursor: pointer;
+}
+.musicHub .mixMaker label:has(input:checked) {
+  color: var(--accent);
+  background: #ff932213;
+}
+.musicHub .mixMaker label input[type="checkbox"] {
+  margin: 0;
+  width: 14px;
+  height: 14px;
+}
+.musicHub .mixMaker > div:last-child {
+  margin-bottom: 0;
+}
+.musicHub .mixMaker > div:last-child .secondary {
+  margin-left: auto;
+}
+@media (max-width: 600px) {
+  .musicHub .mixMaker {
+    padding: 12px;
+  }
+  .musicHub .mixMaker label:not(:has(input[type="checkbox"])) {
+    flex-basis: 42%;
+  }
+}
+
+dialog.musicPreferences {
+  margin: auto;
+  inset: 0;
+  width: min(864px, 94vw);
+  max-height: 94dvh;
+  padding: 24px;
+  overflow: auto;
+  background: #18191c;
+}
+dialog.musicPreferences:not(:has(.eqPanel)) {
+  width: min(440px, 94vw);
+}
+.musicPreferences h2 {
+  justify-content: space-between;
+  margin: 0 0 18px;
+  font-size: 22px;
+}
+.preferenceColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.preferenceColumns:has(.eqPanel) {
+  grid-template-columns: 0.94fr 1.06fr;
+}
+.preferenceColumns > div {
+  display: grid;
+  gap: 14px;
+}
+.preferenceColumns > div > section,
+.eqPanel {
+  background: #202125;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 17px 18px;
+  min-width: 0;
+}
+.musicPreferences h3,
+.eqPanel .prefRow > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0;
+}
+.musicPreferences h3 {
+  min-height: 35px;
+  margin-bottom: 5px;
+}
+.musicPreferences h3 svg,
+.eqPanel .prefRow svg {
+  color: var(--accent);
+  width: 18px;
+}
+.musicPreferences label {
+  margin: 0;
+}
+.musicPreferences .prefRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.musicPreferences .prefRow:has([role="switch"]) {
+  cursor: pointer;
+}
+.musicPreferences .prefRow select {
+  width: 148px;
+  height: 35px;
+  font-size: 13px;
+  flex: none;
+}
+.musicPreferences .prefRow input[role="switch"] {
+  appearance: none;
+  flex: none;
+  border: 0;
+  width: 36px;
+  height: 21px;
+  border-radius: 20px;
+  background: #505259;
+  padding: 3px;
+  cursor: pointer;
+}
+.musicPreferences input[role="switch"]:before {
+  display: block;
+  content: "";
+  width: 15px;
+  height: 15px;
+  background: #fff;
+  border-radius: 50%;
+}
+.musicPreferences .prefRow input[role="switch"]:checked {
+  background: var(--accent);
+}
+.musicPreferences input[role="switch"]:checked:before {
+  transform: translateX(15px);
+  background: #161310;
+}
+.musicPreferences .fadeSlider,
+.eqLegend {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.musicPreferences .fadeSlider {
+  width: 148px;
+  flex: none;
+}
+.musicPreferences label input[type="range"] {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+.musicPreferences .fadeSlider input[type="range"] {
+  flex: 0 0 108px;
+  width: 108px;
+}
+.musicPreferences .fadeSlider output {
+  white-space: nowrap;
+}
+.eqPanel {
+  display: flex;
+  flex-direction: column;
+}
+.eqPanel .prefRow:first-child {
+  min-height: 35px;
+}
+.eqPanel .prefRow:last-child {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.musicBands {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  align-content: center;
+  flex: 1;
+  gap: 0;
+  padding: 16px 0;
+  background: linear-gradient(var(--line), var(--line)) center/92% 1px no-repeat;
+}
+.musicBands label {
+  align-items: center;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  gap: 10px;
+}
+.musicBands output {
+  color: #e9e9eb;
+}
+.musicPreferences .musicBands input[type="range"] {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 20px;
+  height: 154px;
+}
+.eqLegend {
+  font-size: 11px;
+  margin: 0 0 16px;
+}
+@media (max-width: 820px) {
+  .preferenceColumns:has(.eqPanel) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  dialog.musicPreferences {
+    padding: 14px;
+  }
+  .musicPreferences .prefRow select {
+    max-width: 49%;
+  }
+  .preferenceColumns > div > section,
+  .eqPanel {
+    padding: 14px;
+  }
+}

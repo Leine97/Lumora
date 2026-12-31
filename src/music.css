@@ -376,3 +376,56 @@
     gap: 1px;
   }
 }
+
+.barTrackActions,
+.desktopTrack {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.barTrackActions .icon.on:disabled {
+  opacity: 1;
+  color: var(--accent);
+}
+@media (max-width: 899px), (pointer: coarse) {
+  .desktopTrack {
+    display: none;
+  }
+}
+@media (min-width: 900px) and (pointer: fine) {
+  .musicBar:has(.desktopTrack) {
+    grid-template-columns: minmax(0, 1fr) clamp(294px, 30vw, 410px) minmax(
+        0,
+        1fr
+      );
+    gap: 8px;
+  }
+  .musicBar .barTrackActions .icon {
+    width: 32px;
+  }
+  .musicBar .barTrackActions svg,
+  .musicBar .desktopTrack svg {
+    width: 18px;
+    height: 18px;
+  }
+  .musicBar .musicTools .desktopTrack {
+    border-right: 1px solid var(--line);
+    margin-right: 6px;
+    padding-right: 6px;
+  }
+}
+@media (min-width: 900px) and (max-width: 1100px) and (pointer: fine) {
+  .musicBar .songInfo {
+    gap: 7px;
+  }
+  .musicBar .barTrackActions .icon,
+  .musicBar .musicTools .icon {
+    width: 29px;
+  }
+  .musicBar .transport {
+    gap: 1px;
+  }
+  .musicBar .musicTools input {
+    width: 66px;
+  }
+}

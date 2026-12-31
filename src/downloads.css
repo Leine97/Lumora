@@ -121,6 +121,8 @@
 }
 
 .videoMenu {
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
   inset: auto;
   margin: 0;
   border: 1px solid #ffffff24;
@@ -147,4 +149,33 @@
 .videoMenu svg {
   width: 17px;
   height: 17px;
+}
+
+button.deleteMedia,
+.videoMenu button.deleteMedia,
+.confirmDelete [role="alert"] {
+  color: #ff968a;
+}
+.confirmDelete strong {
+  display: block;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.confirmDelete p {
+  margin: 8px 0 16px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.confirmDelete footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.confirmDelete footer .primary {
+  background: #ff9386;
+  color: #24100d;
+}
+.confirmDelete footer .primary:hover {
+  background: #ffb1a6;
 }

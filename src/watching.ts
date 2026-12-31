@@ -62,6 +62,7 @@ export async function watching(
   s: Session,
   alive: () => boolean,
   warn: (error: unknown) => void,
+  preview?: (rows: Item[]) => void,
 ) {
   const since = cutoff(expiryMonths());
   const resume = s.demo
@@ -105,6 +106,11 @@ export async function watching(
   const items = [...entries.values()];
   // Unstarted episodes have no play date. Read recent history in batches,
   // stopping once every needed series is dated or we cross the cutoff.
+  // Show already dated entries without waiting for historical lookups.
+  if (!s.demo && alive() && preview) {
+    const dated = items.filter((i) => playedAt(i) > 0 && playedAt(i) >= since);
+    if (dated.length) preview(dated.sort((a, b) => playedAt(b) - playedAt(a)));
+  }
   const missing = new Set(
     items.flatMap((i) =>
       i.SeriesId && !playedAt(i) && !seriesDates.has(i.SeriesId)

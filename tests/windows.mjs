@@ -944,7 +944,7 @@ try {
   await click(".playlistDialog .primary");
   await p.locator("dialog").waitFor({ state: "detached" });
   assert(log.some((r) => r.path === "/Playlists" && r.body.IsPublic === false));
-  await p.locator(".musicTabs").getByText("Playlists").click();
+  await p.locator("nav").getByText("Playlists").click();
   await p.locator(".albumGrid").getByText("Road trip").waitFor();
   assert.equal(await p.locator(".albumGrid button").count(), 1);
   await click(".albumGrid button");
@@ -953,7 +953,7 @@ try {
   await p.locator(".search input").fill("light");
   await p.getByText(/Results for/).waitFor();
   await p.locator(".music .songMain").first().waitFor();
-  await p.locator(".musicTabs").getByText("Songs", { exact: true }).click();
+  await p.locator("nav").getByText("Songs", { exact: true }).click();
   await click(".musicActions .secondary");
   await click('[title="Play queue"]');
   await p.locator(".musicQueue>div").nth(94).waitFor({ state: "attached" });

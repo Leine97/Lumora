@@ -162,7 +162,7 @@ export function useDownloads(
       ]);
       const result = [...old];
       for (const i of items)
-        if (!ids.has(i.Id) && ["Movie", "Episode"].includes(i.Type)) {
+        if (!ids.has(i.Id) && ["Movie", "Episode", "Audio"].includes(i.Type)) {
           ids.add(i.Id);
           result.push({ item: i, size: 0 });
         }
@@ -221,6 +221,22 @@ export function useDownloads(
             RunTimeTicks,
             ProductionYear,
             UserData,
+            ...(Type === "Audio"
+              ? {
+                  Artists: full.Artists,
+                  ArtistItems: full.ArtistItems,
+                  AlbumArtists: full.AlbumArtists,
+                  AlbumArtist: full.AlbumArtist,
+                  AlbumId: full.AlbumId,
+                  Album: full.Album,
+                  Genres: full.Genres,
+                  Container: full.Container,
+                  ImageTags: full.ImageTags,
+                  NormalizationGain: full.NormalizationGain,
+                  musicLibraryId: i.musicLibraryId,
+                  autoMusic: i.autoMusic,
+                }
+              : {}),
             smartDownload: !!i.smartDownload,
             Chapters: full.Chapters?.map(
               ({ Name, StartPositionTicks, ImageTag }) => ({
@@ -473,7 +489,13 @@ export function Downloads({
                 <b>
                   {fullName(i)} {i.UserData?.Played && <Check />}
                 </b>
-                {episode(i) && <p>{episode(i)}</p>}
+                {i.Type === "Audio" ? (
+                  <p>
+                    {i.Artists?.join(", ")} · {i.Album}
+                  </p>
+                ) : (
+                  episode(i) && <p>{episode(i)}</p>
+                )}
                 <p>
                   {r.available ? tr("Downloaded") : tr("File unavailable")} ·{" "}
                   {bytes(r.size)}

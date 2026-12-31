@@ -19,7 +19,9 @@
 - Download movies, episodes or whole seasons to watch offline, or let Smart Downloads keep the next episodes ready.
 - Request movies and seasons and see what's coming up with a linked Seerr account through Jellyfin Enhanced.
 - Set a preferred audio language for each library and adjust subtitles as you watch.
-- Browse albums and artists, build playlists and keep music playing in the background on Android.
+- Open an artist from a song or album to see every track, release and guest appearance in your library.
+- Build mixes, edit playlists, follow synced lyrics and keep your favorite music offline.
+- Adjust the equalizer and crossfade on Windows or keep music playing in the background on Android.
 - Choose what appears on your home screen with [Media Bar Enhanced](https://github.com/CodeDevMLH/jellyfin-plugin-media-bar-enhanced) or show recent additions.
 - Switch between English and German.
 

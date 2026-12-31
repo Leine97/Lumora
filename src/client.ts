@@ -10,6 +10,7 @@ export type Session = {
 };
 export type UserData = {
   LastPlayedDate?: string;
+  PlayCount?: number;
   Played?: boolean;
   IsFavorite?: boolean;
   PlaybackPositionTicks?: number;
@@ -20,6 +21,10 @@ export type Track = {
   Type: string;
   DisplayTitle?: string;
   Language?: string;
+  BitRate?: number;
+  SampleRate?: number;
+  BitDepth?: number;
+  Channels?: number;
   Codec?: string;
   IsTextSubtitleStream?: boolean;
   IsDefault?: boolean;
@@ -38,6 +43,14 @@ export type Item = {
   Album?: string;
   AlbumId?: string;
   AlbumArtist?: string;
+  AlbumArtists?: { Id: string; Name: string }[];
+  PlaylistItemId?: string;
+  AlbumReleaseDate?: string;
+  NormalizationGain?: number;
+  Container?: string;
+  MusicAlbumType?: string;
+  offlineCover?: boolean;
+  autoMusic?: boolean;
   Artists?: string[];
   ArtistItems?: { Id: string; Name: string }[];
   MediaType?: string;
@@ -53,6 +66,7 @@ export type Item = {
   OfficialRating?: string;
   CommunityRating?: number;
   Genres?: string[];
+  AlbumPrimaryImageTag?: string;
   ImageTags?: Record<string, string>;
   BackdropImageTags?: string[];
   ParentBackdropItemId?: string;

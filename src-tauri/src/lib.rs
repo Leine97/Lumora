@@ -1,3 +1,4 @@
+mod artwork;
 mod downloads;
 #[cfg(target_os = "android")]
 mod phone;
@@ -101,9 +102,22 @@ fn valid(id: &str) -> bool {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
+fn deletable(item: &Value, id: &str, expected: &Value) -> bool {
+    item["Id"] == id
+        && item["Name"].is_string()
+        && item["Name"] == expected["Name"]
+        && item["Type"] == expected["Type"]
+        && item["CanDelete"] != false
+        && match item["Type"].as_str() {
+            Some("Series") => expected["EntireSeries"] == true,
+            Some("Audio" | "Movie" | "Video" | "MusicVideo" | "Episode") => item["IsFolder"] != true,
+            _ => false,
+        }
+}
 fn admin_route(path: &str, method: &Method) -> bool {
     let v = path.trim_start_matches('/').split('/').collect::<Vec<_>>();
     match v.as_slice() {
+        ["AdminMedia", id] => method == Method::DELETE && Uuid::parse_str(id).is_ok() && valid(id),
         ["Library", "VirtualFolders"] => method == Method::GET || method == Method::POST,
         ["Library", "Refresh"] | ["Library", "VirtualFolders", "Name" | "Paths"] => {
             method == Method::POST
@@ -158,9 +172,15 @@ fn allowed(path: &str, method: &Method) -> bool {
             "New" | "Join" | "Leave" | "SetNewQueue" | "Pause" | "Unpause" | "Seek" | "Ping"
             | "Buffering" | "Ready" | "NextItem" | "Stop" | "SetIgnoreWait",
         ] => method == Method::POST,
+        ["Items", id, "InstantMix"] | ["Audio", id, "Lyrics"] => valid(id) && method == Method::GET,
+        ["Playlists", id] => valid(id) && matches!(*method, Method::GET | Method::POST),
+        ["Playlists", id, "Items", entry, "Move", position] => {
+            valid(id) && valid(entry) && position.parse::<u32>().is_ok() && method == Method::POST
+        }
         ["Playlists"] => method == Method::POST,
         ["Playlists", id, "Items"] => {
-            valid(id) && (method == Method::GET || method == Method::POST)
+            valid(id)
+                && (method == Method::GET || method == Method::POST || method == Method::DELETE)
         }
         ["Artists"]
         | ["UserViews"]
@@ -289,6 +309,41 @@ async fn api(
         .ok_or("Signed out")?;
     let m = Method::from_bytes(method.as_bytes()).map_err(|_| "Invalid request")?;
     let endpoint = path.split('?').next().unwrap_or("");
+    // Keep media deletion outside the webview's API surface.
+    if m == Method::DELETE {
+        if let Some(id) = endpoint
+            .strip_prefix("/MusicPlaylists/")
+            .filter(|id| valid(id))
+        {
+            let url = format!("{}/Items/{id}", l.server);
+            let item = state
+                .http
+                .get(&url)
+                .query(&[("userId", &l.user)])
+                .header("Authorization", l.auth())
+                .send()
+                .await
+                .map_err(error)?
+                .error_for_status()
+                .map_err(error)?
+                .json::<Value>()
+                .await
+                .map_err(error)?;
+            if item["Type"] != "Playlist" || item["MediaType"] == "Video" || item["Id"] != id {
+                return Err("Only music playlists can be deleted here.".into());
+            }
+            state
+                .http
+                .delete(url)
+                .header("Authorization", l.auth())
+                .send()
+                .await
+                .map_err(error)?
+                .error_for_status()
+                .map_err(error)?;
+            return Ok(Value::Null);
+        }
+    }
     let admin = admin_route(endpoint, &m);
     if !path.starts_with('/') || (!allowed(endpoint, &m) && !admin) {
         return Err("Unsupported request".into());
@@ -310,6 +365,43 @@ async fn api(
         if me["Policy"]["IsAdministrator"] != true {
             return Err("Administrator access required.".into());
         }
+    }
+    if admin
+        && m == Method::DELETE
+        && let Some(id) = endpoint.strip_prefix("/AdminMedia/")
+    {
+        // Recheck the confirmed item before deleting it. Never forward a query or body.
+        let url = format!("{}/Items/{id}", l.server);
+        let item = state
+            .http
+            .get(&url)
+            .query(&[("userId", &l.user)])
+            .header("Authorization", l.auth())
+            .send()
+            .await
+            .map_err(error)?
+            .error_for_status()
+            .map_err(error)?
+            .json::<Value>()
+            .await
+            .map_err(error)?;
+        if !deletable(&item, id, &body) {
+            return Err("Deletion blocked. Refresh the item and check your permissions.".into());
+        }
+        let response = state
+            .http
+            .delete(url)
+            .header("Authorization", l.auth())
+            .send()
+            .await
+            .map_err(error)?;
+        if !response.status().is_success() {
+            return Err(format!(
+                "Jellyfin could not delete this item ({}).",
+                response.status()
+            ));
+        }
+        return Ok(Value::Null);
     }
     // Jellyfin waits for remote subtitle providers before returning any
     // results. The normal client's 45s read limit would cut that short.
@@ -488,6 +580,16 @@ async fn stream(State(state): State<Shared>, uri: Uri, headers: HeaderMap) -> Re
         return StatusCode::BAD_REQUEST.into_response();
     };
     url.set_query(uri.query());
+    let image = if headers.contains_key("range") {
+        None
+    } else {
+        artwork::Artwork::new(&state.file.with_file_name("artwork"), &l, path, &url)
+    };
+    if let Some(ref entry) = image {
+        if let Some(response) = entry.hit().await {
+            return response;
+        }
+    }
     let mut req = state
         .http
         .get(url.clone())
@@ -498,6 +600,9 @@ async fn stream(State(state): State<Shared>, uri: Uri, headers: HeaderMap) -> Re
     let Ok(r) = req.send().await else {
         return StatusCode::BAD_GATEWAY.into_response();
     };
+    if let Some(entry) = image {
+        return entry.response(r).await;
+    }
     let mut out = Response::builder()
         .status(r.status())
         .header("access-control-allow-origin", "*")
@@ -650,10 +755,17 @@ async fn phone_audio(state: tauri::State<'_, Shared>, payload: Value) -> Result<
             let lock = state.login.read().await;
             let login = lock.as_ref().ok_or("Not signed in")?;
             let base = format!("http://127.0.0.1:{}/{}/", state.port, login.secret);
-            if !url.starts_with(&format!("{base}Audio/"))
-                || payload["cover"]
-                    .as_str()
-                    .is_some_and(|s| !s.is_empty() && !s.starts_with(&format!("{base}Items/")))
+            let offline = |url: &str, file: &str| {
+                url.strip_prefix(&format!("{base}offline/"))
+                    .and_then(|v| v.strip_suffix(file))
+                    .is_some_and(valid)
+            };
+            if (!url.starts_with(&format!("{base}Audio/")) && !offline(url, "/video"))
+                || payload["cover"].as_str().is_some_and(|s| {
+                    !s.is_empty()
+                        && !s.starts_with(&format!("{base}Items/"))
+                        && !offline(s, "/cover")
+                })
             {
                 return Err("Invalid media".into());
             }
@@ -734,6 +846,38 @@ pub fn run_with_dir(dir: Option<PathBuf>) {
 }
 
 #[test]
+fn deletion_is_limited_to_confirmed_items() {
+    let id = "00000000000000000000000000000001";
+    let path = format!("/AdminMedia/{id}");
+    assert!(admin_route(&path, &Method::DELETE));
+    assert!(!allowed(&path, &Method::DELETE));
+    assert!(!admin_route("/AdminMedia/../Items", &Method::DELETE));
+    assert!(!admin_route(&format!("/Items/{id}"), &Method::DELETE));
+    let mut item = json!({"Name":"Pilot","Id":id,"Type":"Episode"});
+    assert!(deletable(&item, id, &item));
+    assert!(!deletable(
+        &item,
+        id,
+        &json!({"Name":"Different","Type":"Episode"})
+    ));
+    item["Type"] = json!("Series");
+    assert!(!deletable(&item, id, &item));
+    item["IsFolder"] = json!(true);
+    item["EntireSeries"] = json!(true);
+    assert!(deletable(&item, id, &item));
+    item["CanDelete"] = json!(false);
+    assert!(!deletable(&item, id, &item));
+    item["CanDelete"] = json!(true);
+    for kind in ["Season", "CollectionFolder", "BoxSet", "Movie"] {
+        item["Type"] = json!(kind);
+        assert!(!deletable(&item, id, &item));
+    }
+    item["IsFolder"] = json!(false);
+    item["Type"] = json!("Movie");
+    item["CanDelete"] = json!(false);
+    assert!(!deletable(&item, id, &item));
+}
+#[test]
 fn routes_and_subfolders() {
     assert_eq!(
         base("https://example.org/jellyfin/web/").unwrap(),
@@ -784,7 +928,13 @@ fn routes_and_subfolders() {
     assert!(media_path("audio/track/stream.mp3"));
     assert!(!media_path("Audio/track/delete"));
     assert!(allowed("/Playlists/abc/Items", &Method::POST));
-    assert!(!allowed("/Playlists/abc/Items", &Method::DELETE));
+    assert!(allowed("/Playlists/abc/Items", &Method::DELETE));
+    assert!(!allowed("/Playlists/abc", &Method::DELETE));
+    assert!(allowed("/Playlists/abc/Items/def/Move/3", &Method::POST));
+    assert!(!allowed("/Playlists/abc/Items/def/Move/bad", &Method::POST));
+    assert!(allowed("/Audio/abc/Lyrics", &Method::GET));
+    assert!(!allowed("/Audio/abc/Lyrics", &Method::POST));
+    assert!(allowed("/Items/abc/InstantMix", &Method::GET));
     assert!(allowed("/Artists", &Method::GET));
     assert!(allowed("/SyncPlay/List", &Method::GET));
     assert!(allowed("/SyncPlay/Ready", &Method::POST));

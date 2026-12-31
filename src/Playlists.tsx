@@ -23,6 +23,10 @@ import { playlistQuery } from "./MusicLibrary";
 import "./playlists.css";
 
 type Props = {
+  mediaMenu: (
+    e: React.MouseEvent,
+    target: { i: Item; open?: () => void; start?: () => void },
+  ) => void;
   s: Session;
   selected?: Item;
   refresh: number;
@@ -40,6 +44,7 @@ function shuffled(items: Item[]) {
   return copy;
 }
 export function Playlists({
+  mediaMenu,
   s,
   selected,
   refresh,
@@ -64,13 +69,13 @@ export function Playlists({
         const result = await list(s, path, {
           ...(!selected ? playlistQuery : {}),
           startIndex: rows.length,
-          limit: 300,
+          limit: rows.length ? 300 : 48,
         });
         if (!alive) return;
         rows.push(...result.items);
+        set(rows.slice());
         if (!result.items.length || rows.length >= result.total) break;
       }
-      set(rows);
     }
     void load()
       .catch((e) => {
@@ -132,7 +137,7 @@ export function Playlists({
       ) : (
         <h1>{tr("Playlists")}</h1>
       )}
-      {busy ? (
+      {busy && !items.length ? (
         <LoaderCircle className="spin" />
       ) : error ? (
         <p role="alert">
@@ -151,7 +156,11 @@ export function Playlists({
       ) : !selected ? (
         <div className="albumGrid">
           {shown.map((i) => (
-            <button key={i.Id} onClick={() => open(i)}>
+            <button
+              key={i.Id}
+              onContextMenu={(e) => mediaMenu(e, { i, open: () => open(i) })}
+              onClick={() => open(i)}
+            >
               <Sleeve s={s} i={i} />
               <b>{i.Name}</b>
               <p>
@@ -185,6 +194,9 @@ export function Playlists({
               <button
                 key={n}
                 className="videoRow"
+                onContextMenu={(e) =>
+                  mediaMenu(e, { i, start: () => play(entries, n) })
+                }
                 onClick={() => play(entries, n)}
               >
                 <span>{n + 1}</span>

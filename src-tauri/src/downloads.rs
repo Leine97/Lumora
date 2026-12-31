@@ -203,10 +203,10 @@ pub(super) async fn download(
     let id = item["Id"]
         .as_str()
         .filter(|id| valid(id))
-        .ok_or("Invalid video ID")?
+        .ok_or("Invalid media ID")?
         .to_owned();
-    if !matches!(item["Type"].as_str(), Some("Movie" | "Episode")) {
-        return Err("Select a movie or episode.".into());
+    if !matches!(item["Type"].as_str(), Some("Movie" | "Episode" | "Audio")) {
+        return Err("Select a movie, episode or song.".into());
     }
     let dir = catalog(&state, &l);
     let root = folder(&dir).await?;
@@ -239,7 +239,7 @@ pub(super) async fn download(
                     "Jellyfin denied this download. Check your account permissions.".to_string(),
                 );
             }
-            n => return Err(format!("Jellyfin could not download this video ({n}).")),
+            n => return Err(format!("Jellyfin could not download this file ({n}).")),
         }
         let mime = r
             .headers()
@@ -250,13 +250,16 @@ pub(super) async fn download(
             .next()
             .unwrap()
             .to_owned();
-        if !mime.starts_with("video/")
-            && !matches!(
-                mime.as_str(),
-                "application/octet-stream" | "application/x-matroska"
-            )
-        {
-            return Err("Jellyfin did not return a video file.".into());
+        let audio = item["Type"] == "Audio";
+        if !(if audio {
+            mime.starts_with("audio/") || mime == "application/ogg"
+        } else {
+            mime.starts_with("video/")
+        }) && !matches!(
+            mime.as_str(),
+            "application/octet-stream" | "application/x-matroska"
+        ) {
+            return Err("Jellyfin did not return a media file.".into());
         }
         let total = r.content_length();
         let mut file = fs::File::create(&part).await.map_err(disk)?;
@@ -304,7 +307,7 @@ pub(super) async fn download(
             }
         }
         if size == 0 || total.is_some_and(|n| n != size) {
-            return Err("Incomplete video download.".into());
+            return Err("Incomplete media download.".into());
         }
         file.sync_all().await.map_err(disk)?;
         drop(file);
@@ -313,8 +316,13 @@ pub(super) async fn download(
             &state,
             &l,
             format!(
-                "{}/Items/{id}/Images/Primary?maxWidth=560&format=jpg",
-                l.server
+                "{}/Items/{}/Images/Primary?maxWidth=560&format=jpg",
+                l.server,
+                if audio && item["ImageTags"]["Primary"].is_null() {
+                    item["AlbumId"].as_str().filter(|v| valid(v)).unwrap_or(&id)
+                } else {
+                    &id
+                }
             ),
             dest.join("cover"),
         )

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.1](https://github.com/Leine97/Lumora/releases/tag/v0.7.1)
+
+- Customize Music home, pin albums and browse each artist's songs, discography and collaborations.
+- Filter and sort tracks, select several at once, build rule-based mixes and edit Jellyfin playlists.
+- Follow lyrics supplied by Jellyfin, jump to a line or start a radio mix.
+- Rearrange the queue, set a sleep timer and resume from a saved position on this device.
+- See local listening history and statistics. Download songs or keep a playlist or liked songs offline.
+- On Windows, adjust the ten-band equalizer, enable ReplayGain and crossfade between original tracks.
+- Browse large music libraries as results arrive and reuse cached artwork.
+- Right-click artwork to open media actions. Administrators can delete files or entire series after confirming.
+
 ## [0.6.0](https://github.com/Leine97/Lumora/releases/tag/v0.6.0)
 
 - Watch together with Jellyfin SyncPlay. Return to the library without leaving your group.
