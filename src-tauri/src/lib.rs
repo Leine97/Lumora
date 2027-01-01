@@ -1,4 +1,5 @@
 mod artwork;
+mod casting;
 mod downloads;
 #[cfg(target_os = "android")]
 mod phone;
@@ -35,6 +36,8 @@ struct Login {
     secret: String,
 }
 struct Backend {
+    casting: casting::Casting,
+    receiver: syncplay::Connection,
     sync: syncplay::Connection,
     fixture: bool,
     job: downloads::Job,
@@ -278,7 +281,9 @@ async fn logout(state: tauri::State<'_, Shared>) -> Result<()> {
         std::fs::remove_file(&state.file).map_err(|_| "Could not clear saved sign-in")?
     }
     downloads::cancel(&state, None).await;
+    state.receiver.close().await;
     state.sync.close().await;
+    state.casting.close().await;
     let previous = state.login.write().await.take();
     if let Some(l) = previous {
         let _ = state
@@ -800,11 +805,15 @@ pub fn run() {
     run_with_dir(None)
 }
 pub fn run_with_dir(dir: Option<PathBuf>) {
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     let builder = tauri::Builder::default();
     #[cfg(target_os = "android")]
     let builder = builder.plugin(phone::plugin());
     builder
         .invoke_handler(tauri::generate_handler![
+            casting::cast_scan,
+            casting::cast_jellyfin,
+            casting::cast_google,
             syncplay::sync_close,
             syncplay::sync_socket,
             video_screen,
@@ -831,6 +840,8 @@ pub fn run_with_dir(dir: Option<PathBuf>) {
             let socket = std::net::TcpListener::bind("127.0.0.1:0")?;
             socket.set_nonblocking(true)?;
             let state = Arc::new(Backend {
+                casting: Default::default(),
+                receiver: Default::default(),
                 sync: Default::default(),
                 fixture,
                 job: Default::default(),

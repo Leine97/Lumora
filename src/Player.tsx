@@ -115,6 +115,7 @@ function scrollToPlaying(el: HTMLDivElement | null) {
   el?.scrollIntoView({ block: "nearest" });
 }
 type Props = EpisodeActions & {
+  cast?: ReturnType<typeof import("./Casting").useCasting>;
   room?: Room;
   sleep: number;
   setSleep: (n: number) => void;
@@ -136,6 +137,7 @@ export default function Player({
   locked,
   lock,
   entry: i,
+  cast,
   room,
   sleep,
   setSleep,
@@ -342,6 +344,18 @@ export default function Player({
   useEffect(() => {
     if (compact()) wake();
   }, [paused]);
+  useEffect(() => {
+    if (!tv || room) return;
+    const remote = (event: Event) => {
+      const {command,time} = (event as CustomEvent).detail;
+      const v = video.current;
+      if (command === "Stop") void leave();
+      else if (command === "Seek") seek(time);
+      else if (command === "PlayPause" || (command === "Unpause" && v?.paused) || (command === "Pause" && v && !v.paused)) toggle();
+    };
+    window.addEventListener("lumora-remote",remote);
+    return () => window.removeEventListener("lumora-remote",remote);
+  });
   function toggle() {
     const v = video.current;
     if (!v || (v instanceof VlcVideo && !v.readyState)) return;
@@ -495,6 +509,7 @@ export default function Player({
   }, []);
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if(document.querySelector(".castDialog[open]")) return;
       if (tv && e.key === "TVWake") {
         wake();
         return;
@@ -1265,6 +1280,11 @@ export default function Player({
           <h3>{fullName(i)}</h3>
           <span>{episode(i) || tr(method)}</span>
         </div>
+        {cast?.button({
+          item: i,
+          position: () => video.current?.currentTime || start.current,
+          release: () => leave(),
+        })}
         {compact() && (
           <button
             className="icon lockVideo"

@@ -5,6 +5,7 @@ Install Chrome and put FFmpeg on PATH. From the project root, after `npm ci`, ru
 ```sh
 npm run build
 npm test
+node tests/casting.mjs
 cargo test --locked --release --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml
 cargo build --locked --release --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml --example fixture
 node tests/windows.mjs

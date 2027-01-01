@@ -313,6 +313,10 @@
 }
 .top > div {
   min-width: 0;
+  flex: 1;
+}
+.player .top > .castTrigger {
+  flex: none;
 }
 .top h3,
 .top span {

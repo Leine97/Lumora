@@ -1,6 +1,6 @@
 {
   "name": "lumora",
-  "version": "0.7.3",
+  "version": "0.8.0",
   "description": "Jellyfin music and video player for Windows and Android",
   "main": "index.js",
   "scripts": {

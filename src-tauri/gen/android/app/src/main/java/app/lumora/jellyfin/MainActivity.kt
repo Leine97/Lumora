@@ -15,6 +15,24 @@ import java.lang.ref.WeakReference
 
 class MainActivity : TauriActivity() {
     val video = NativeVideo(this)
+    private var scanResult: ((Boolean) -> Unit)? = null
+    private val networkRequest = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        scanResult?.invoke(granted)
+        scanResult = null
+    }
+
+    fun prepareDiscovery(result: (Boolean) -> Unit) {
+        val permission = "android.permission.ACCESS_LOCAL_NETWORK"
+        if (android.os.Build.VERSION.SDK_INT < 37 ||
+            checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            result(true)
+        } else if (scanResult == null) {
+            scanResult = result
+            networkRequest.launch(permission)
+        } else result(false)
+    }
     override fun onDestroy() {
         video.close()
         super.onDestroy()

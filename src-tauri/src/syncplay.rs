@@ -30,17 +30,28 @@ fn request(login: &Login) -> Result<tokio_tungstenite::tungstenite::http::Reques
     Ok(req)
 }
 #[tauri::command]
-pub async fn sync_close(state: tauri::State<'_, Shared>) -> Result<()> {
-    state.sync.close().await;
+pub async fn sync_close(state: tauri::State<'_, Shared>, receiver: Option<bool>) -> Result<()> {
+    if receiver == Some(true) {
+        state.receiver.close().await;
+    } else {
+        state.sync.close().await;
+    }
     Ok(())
 }
 #[tauri::command]
 pub async fn sync_socket(
     state: tauri::State<'_, Shared>,
     device: String,
+    receiver: Option<bool>,
     channel: tauri::ipc::Channel<Value>,
 ) -> Result<()> {
-    let mut slot = state.sync.0.lock().await;
+    let receiving = receiver == Some(true);
+    let connection = if receiving {
+        &state.receiver
+    } else {
+        &state.sync
+    };
+    let mut slot = connection.0.lock().await;
     slot.take();
 
     let l = state
@@ -55,6 +66,13 @@ pub async fn sync_socket(
             .await
             .map_err(|_| "SyncPlay timed out")?
             .map_err(|_| "Could not connect to SyncPlay")?;
+    if receiving {
+        state.http.post(format!("{}/Sessions/Capabilities/Full",l.server))
+            .header("Authorization",l.auth())
+            .json(&json!({"PlayableMediaTypes":["Video","Audio"],"SupportsMediaControl":true,"SupportedCommands":[]}))
+            .timeout(Duration::from_secs(8)).send().await.map_err(super::error)?
+            .error_for_status().map_err(super::error)?;
+    }
     let (tx, mut stop) = oneshot::channel();
     *slot = Some(tx);
     tauri::async_runtime::spawn(async move {
@@ -72,7 +90,10 @@ pub async fn sync_socket(
             match message{
             Some(Ok(Message::Text(msg)))=>{
             if let Ok(value)=serde_json::from_str::<Value>(&super::strip_token(&msg,&l.token)){
-            if matches!(value["MessageType"].as_str(),Some("SyncPlayCommand"|"SyncPlayGroupUpdate")) && channel.send(value).is_err(){break}
+            let kind=value["MessageType"].as_str();
+            let forward=if receiving { matches!(kind,Some("Play"|"Playstate")) }
+                else { matches!(kind,Some("SyncPlayCommand"|"SyncPlayGroupUpdate")) };
+            if forward && channel.send(value).is_err(){break}
             }},
             Some(Ok(Message::Close(_)))|Some(Err(_))|None=>break,
             _=>()

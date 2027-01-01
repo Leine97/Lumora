@@ -1,6 +1,6 @@
 [package]
 name = "lumora"
-version = "0.7.3"
+version = "0.8.0"
 description = "Windows and Android player for Jellyfin"
 authors = ["Leine97"]
 license = "GPL-3.0-only"
@@ -29,6 +29,8 @@ uuid = { version = "1", features = ["v4"] }
 sha2 = "0.10"
 tempfile="3"
 tower-http = { version = "0.6", features = ["fs"] }
+rust_cast = "0.21"
+mdns-sd = "0.17"
 
 [target.'cfg(windows)'.dependencies]
 flate2="1"

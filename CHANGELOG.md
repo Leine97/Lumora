@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.0](https://github.com/Leine97/Lumora/releases/tag/v0.8.0)
+
+- Cast a movie, episode or song from Windows or Android to Google Cast devices and compatible Jellyfin players. Transfer a video at your current position and control playback from Lumora.
+- Open Lumora on Android TV to receive playback from another device.
+- Lumora now shows a clearer message when it can't reach your Jellyfin server.
+
 ## [0.7.3](https://github.com/Leine97/Lumora/releases/tag/v0.7.3)
 
 - Large music queues now survive a restart without filling up settings storage. Changing tracks saves only the playback controls and position.

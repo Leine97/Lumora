@@ -6,6 +6,10 @@ https://github.com/androidx/media
 https://github.com/androidx/androidx
 https://github.com/material-components/material-components-android
 
+Casting libraries (MIT license reproduced below)
+rust_cast - Copyright (c) 2016 Aleh Zasypkin
+mdns-sd - Copyright (c) 2021-2022, Han Xu, keepsimple@gmail.com
+
 Frontend licenses
 
 react 19.3.1 (MIT)

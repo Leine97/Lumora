@@ -39,6 +39,24 @@ class LumoraPlugin(private val host:Activity): Plugin(host) {
         PlaybackService.view = WeakReference(webView)
     }
 
+    @Command fun castDiscovery(invoke: Invoke) {
+        host.runOnUiThread {
+            (host as MainActivity).prepareDiscovery { allowed ->
+                if (allowed) {
+                    runCatching {
+                        val wifi = host.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
+                        val lock = requireNotNull(wifi).createMulticastLock("Lumora Cast")
+                        lock.acquire()
+                        android.os.Handler(host.mainLooper).postDelayed({
+                            if (lock.isHeld) lock.release()
+                        }, 5000)
+                    }
+                }
+                invoke.resolve(JSObject().apply { put("allowed", allowed) })
+            }
+        }
+    }
+
     @Command fun video(invoke: Invoke) {
         val args = invoke.getArgs()
         host.runOnUiThread {

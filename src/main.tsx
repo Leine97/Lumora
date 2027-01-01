@@ -1,3 +1,4 @@
+import { useCasting, useTVReceiver } from "./Casting";
 import { Upcoming } from "./Upcoming";
 import { Room, Together } from "./SyncPlay";
 import { CalendarDays, Users } from "lucide-react";
@@ -1757,6 +1758,7 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
       i: Item;
       restart: boolean;
       groupSlot?: string;
+      receiverKey?: number;
       playlist?: Item[];
     } | null>(null),
     [toast, msg] = useState(""),
@@ -1777,6 +1779,7 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
   const downloads = useDownloads(s, warn, !!playing, refresh);
   useOfflineMusic(s, downloads, refresh);
   const m = useMusic(s, warn);
+  const cast = useCasting(s, warn);
   const [access, allowGroup] = useState("");
   const [group, displayGroup] = useState<Room["group"]>();
   const [room] = useState(
@@ -1793,6 +1796,44 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
       ),
   );
   useEffect(() => () => room.leave(), [room]);
+  useTVReceiver(
+    s,
+    !group,
+    (i, time) => {
+      m.audio.current?.pause();
+      m.show(null);
+      if (i.Type === "Audio") {
+        watch(null);
+        m.play([i]);
+        m.resume.current = { id: i.Id, time };
+      } else {
+        watch({
+          receiverKey: Date.now(),
+          i: {
+            ...i,
+            UserData: { ...i.UserData, PlaybackPositionTicks: time * 10000000 },
+          },
+          restart: !time,
+        });
+      }
+    },
+    (command, time) => {
+      if (playing) {
+        window.dispatchEvent(
+          new CustomEvent("lumora-remote", { detail: { command, time } }),
+        );
+        return;
+      }
+      const audio = m.audio.current;
+      if (!audio) return;
+      if (command === "Stop") m.stop();
+      if (command === "Seek") audio.currentTime = time;
+      if (command === "Pause" || (command === "PlayPause" && !audio.paused))
+        audio.pause();
+      else if (command === "Unpause" || command === "PlayPause")
+        void audio.play().catch(warn);
+    },
+  );
   const [favoriteTab, chooseFavorites] = useState<
     "Videos" | "Albums" | "Artists" | "Songs" | "Playlists"
   >("Videos");
@@ -1831,12 +1872,32 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
       y: keyboard ? box.top + 16 : e.clientY,
     });
   };
+  const routedMusic =
+    cast.selected && !group
+      ? {
+          ...m,
+          play: (
+            items: Item[],
+            index = 0,
+            random = false,
+            remaining?: Promise<Item[]>,
+          ) => {
+            void remaining?.catch(warn);
+            const song =
+              items[random ? Math.floor(Math.random() * items.length) : index];
+            if (song)
+              void cast
+                .start(cast.selected!, song, 0, () => m.audio.current?.pause())
+                .catch(warn);
+          },
+        }
+      : m;
   const musicProps = {
     mediaMenu,
     askDelete,
     downloads,
     s,
-    m,
+    m: routedMusic,
     data,
     change: (i: Item) => change(i, "IsFavorite"),
     warn,
@@ -1881,6 +1942,10 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
   useEffect(() => {
     if (!android) return;
     window.lumoraBack = () => {
+      if (cast.open) {
+        if (!cast.busy) cast.close();
+        return true;
+      }
       const dismiss = document.querySelector<HTMLElement>(
         ".updatePrompt .dismiss",
       );
@@ -2077,6 +2142,10 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
         await room.play(data(i), restart, playlist);
         return;
       }
+      if (cast.selected) {
+        await cast.start(cast.selected, i, restart ? 0 : position(data(i)), () => {});
+        return;
+      }
       watch({ i: playlist ? i : data(i), restart, playlist });
     } catch (e) {
       warn(e);
@@ -2107,6 +2176,7 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
   useEffect(() => {
     if (playing) return;
     function key(e: KeyboardEvent) {
+      if (document.querySelector(".castDialog[open]")) return;
       if (e.ctrlKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         input.current?.focus();
@@ -2301,6 +2371,7 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
           if (e.target instanceof HTMLImageElement) e.preventDefault();
         }}
       >
+        {cast.dialog}
         {popup && (
           <MediaActions target={popup} close={() => setPopup(undefined)} />
         )}
@@ -2449,7 +2520,19 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
                 {tr("Sample library")} <LogOut />
               </button>
             )}
-            {!android && !page.music && canWatchTogether && (
+            {!s.demo &&
+              !tv &&
+              !group &&
+              cast.button(
+                m.current && !m.paused
+                  ? {
+                      item: m.current.item,
+                      position: () => m.audio.current?.currentTime || 0,
+                      release: () => m.audio.current?.pause(),
+                    }
+                  : undefined,
+              )}
+            {!android && !page.music && canWatchTogether && !cast.selected && (
               <button
                 className={
                   "icon " + (current === "Watch together" || group ? "on" : "")
@@ -2540,7 +2623,9 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
             ) : !page.folder && page.title === "Downloads" ? (
               <Downloads
                 d={downloads}
-                play={(i) => (i.Type === "Audio" ? m.play([i]) : play(i))}
+                play={(i) =>
+                  i.Type === "Audio" ? routedMusic.play([i]) : play(i)
+                }
                 data={data}
               />
             ) : page.title === "Home" ? (
@@ -2552,7 +2637,10 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
                     <p>{tr(problem.detail)}</p>
                   </div>
                   <div className="noticeActions">
-                    <button className="primary" onClick={() => bump((x) => x + 1)}>
+                    <button
+                      className="primary"
+                      onClick={() => bump((x) => x + 1)}
+                    >
                       <RefreshCw />
                       {tr("Retry")}
                     </button>
@@ -2706,15 +2794,17 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
         {opening && (
           <div className="toast">
             {spinner}
-            {tr("Opening…")}
+            {cast.selected ? tr("Connecting…") + " " + cast.selected.name : tr("Opening…")}
           </div>
         )}
         {playing && (
           <Player
             key={
+              playing.receiverKey ||
               playing.groupSlot ||
               playing.i.Id + ":" + (playing.playlist?.indexOf(playing.i) ?? -1)
             }
+            cast={!tv && !s.demo && !group ? cast : undefined}
             room={playing.groupSlot ? room : undefined}
             sleep={sleep}
             setSleep={setSleep}
