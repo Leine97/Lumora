@@ -11,22 +11,6 @@
   <img src="docs/images/android-series.jpg" width="31%" alt="Series library on Android">
 </p>
 
-## What you can do
-
-- Start a movie on your TV and finish it on your phone.
-- Find your next episode in Continue watching and skip intros when your server provides them.
-- Watch together in a Jellyfin SyncPlay group.
-- Download movies, episodes or whole seasons to watch offline, or let Smart Downloads keep the next episodes ready.
-- Request movies and seasons and see what's coming up with a linked Seerr account through Jellyfin Enhanced.
-- Set a preferred audio language for each library and adjust subtitles as you watch.
-- Open an artist from a song or album to see every track, release and guest appearance in your library.
-- Build mixes, edit playlists, follow synced lyrics and keep your favorite music offline.
-- Adjust the equalizer and crossfade on Windows or keep music playing in the background on Android.
-- Choose what appears on your home screen with [Media Bar Enhanced](https://github.com/CodeDevMLH/jellyfin-plugin-media-bar-enhanced) or show recent additions.
-- Switch between English and German.
-
-If you run the server, you can also manage libraries and users, refresh metadata and control active sessions from Settings.
-
 <details>
 <summary>See Lumora on Android TV</summary>
 
