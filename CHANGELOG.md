@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.3](https://github.com/Leine97/Lumora/releases/tag/v0.7.3)
+
+- Large music queues now survive a restart without filling up settings storage. Changing tracks saves only the playback controls and position.
+
 ## [0.7.2](https://github.com/Leine97/Lumora/releases/tag/v0.7.2)
 
 - Windows now uses LibVLC for music and transcoded video as well as direct video playback.

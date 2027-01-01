@@ -1,4 +1,5 @@
-import { read, save, mixFor, compactSong, recordListen } from "./musicData";
+import { queueStore, type Entry } from "./musicQueue";
+import { read, save, mixFor, recordListen } from "./musicData";
 import type { Store } from "./Downloads";
 import { deck, source } from "./musicAudio";
 import { Artists } from "./MusicLinks";
@@ -83,16 +84,11 @@ function mix<T>(a: T[]) {
   }
   return a;
 }
-type Entry = { item: Item; order: number };
 export function useMusic(s: Session, warn: (e: unknown) => void) {
-  const [stored] = useState(() =>
-    read(s, "queue", {
-      queue: [] as Entry[],
-      index: 0,
-      shuffle: false,
-      repeat: 0,
-    }),
-  );
+  const [storage] = useState(() => queueStore(s));
+  const [stored] = useState(() => storage.legacy ?? {
+    queue: [] as Entry[], index: 0, shuffle: false, repeat: 0,
+  });
   const [queue, set] = useState<Entry[]>(stored.queue),
     [index, at] = useState(stored.index),
     [shuffle, shuffling] = useState(stored.shuffle),
@@ -113,20 +109,35 @@ export function useMusic(s: Session, warn: (e: unknown) => void) {
   const [auto, radio] = useState(read(s, "radio", false));
   const live = useRef(current);
   live.current = current;
+  const warned = useRef(false);
   useEffect(() => {
+    if (storage.legacy || queue !== stored.queue) return;
+    let active = true;
+    storage.load().then((saved) => {
+      if (!active || !saved) return;
+      autoStart.current = !saved.queue.length;
+      set(saved.queue);
+      at(saved.index);
+      loop(saved.repeat);
+      shuffling(saved.shuffle);
+    }).catch(() => {
+      if (active) warn(tr("Could not restore the music queue."));
+    });
+    return () => { active = false; };
+  }, [queue, storage, stored, warn]);
+  useEffect(() => {
+    // Don't persist the initial empty state over an existing queue.
+    if (!storage.legacy && queue === stored.queue) return;
     const timer = setTimeout(() => {
-      if (
-        !save(s, "queue", {
-          queue: queue.map((e) => ({ ...e, item: compactSong(e.item) })),
-          index,
-          repeat,
-          shuffle,
-        })
-      )
-        warn("Not enough space to save this queue.");
+      storage.save({queue, index, repeat, shuffle}).then(() => {
+        warned.current = false;
+      }).catch(() => {
+        if (!warned.current) warn(tr("Could not save the queue. Playback will continue."));
+        warned.current = true;
+      });
     }, 120);
     return () => clearTimeout(timer);
-  }, [queue, index, repeat, shuffle]);
+  }, [queue, index, repeat, shuffle, storage, stored, warn]);
   useEffect(() => {
     if (sleep <= 0) return;
     const t = setTimeout(

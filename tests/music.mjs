@@ -72,6 +72,7 @@ try {
       Album: albums[n % 8].Name,
       RunTimeTicks: 120000000,
       Container: "flac",
+      Genres: location.search === "?large" ? ["x".repeat(20000)] : [],
       UserData: { IsFavorite: n % 3 === 0 },
     }));
     window.__TAURI_INTERNALS__ = {
@@ -531,6 +532,43 @@ try {
     ["DELETE", "/AdminMedia/movie"],
   ]);
   console.log("Admin file removal, cancel and permissions passed");
+  await p.goto(srv.resolvedUrls.local[0] + "?large");
+  await nav("Music");
+  await nav("Songs");
+  await p.locator(".songRow").nth(316).waitFor({ state: "attached" });
+  await click(".trackTitle");
+  await p.locator('[title="Pause music"]').waitFor();
+  await click('[title="Next track"]');
+  await p.locator(".musicBar").getByText("Nightfall").waitFor();
+  let persisted = false;
+  for (let n = 0; n < 40 && !persisted; n++) {
+    await p.waitForTimeout(100);
+    persisted = await p.evaluate(async () => {
+      const db = await new Promise((resolve) => {
+        indexedDB.open("lumora-music").onsuccess = (e) =>
+          resolve(e.target.result);
+      });
+      const data = await new Promise((resolve) => {
+        db.transaction("queues").objectStore("queues").getAll().onsuccess = (
+          e,
+        ) => resolve(e.target.result);
+      });
+      db.close();
+      return (
+        data.some((x) => x.index === 1) &&
+        data.some(
+          (x) => x.length === 317 && x[316].item.Genres?.[0]?.length === 20000,
+        )
+      );
+    });
+  }
+  assert(persisted);
+  await p.reload();
+  await p.locator('[title="Play music"]').waitFor();
+  await p.locator(".musicBar").getByText("Nightfall").waitFor();
+  await click('[title="Play queue"]');
+  await p.locator(".musicQueue>div").nth(316).waitFor({ state: "attached" });
+  console.log("Queue over 6 MB restored paused at track 2");
   assert.deepEqual(errors, []);
   console.log(
     "Artist links, 317 tracks, queue, playback, lyrics, EQ control, phone layout, offline preference, crossfade, saved playlist and paused restore passed",

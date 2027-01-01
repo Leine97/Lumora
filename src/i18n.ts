@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 const de: Record<string, string> = {
+  "Could not restore the music queue.": "Die Warteschlange konnte nicht geladen werden.",
+  "Could not save the queue. Playback will continue.": "Die Warteschlange konnte nicht gespeichert werden. Die Wiedergabe läuft weiter.",
   "Delete entire series?": "Gesamte Serie löschen?",
   "Delete series": "Serie löschen",
   "This permanently deletes all seasons, episodes and their files from the server for everyone.":
