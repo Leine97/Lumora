@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.8.1](https://github.com/Leine97/Lumora/releases/tag/v0.8.1)
+
+- View series and Find subtitles now have separate, evenly spaced buttons on Windows, Android and Android TV.
+- Admins can open the ⋯ menu to refresh metadata or delete media from the server. Deletion still requires confirmation.
+
 ## [0.8.0](https://github.com/Leine97/Lumora/releases/tag/v0.8.0)
 
 - Cast a movie, episode or song from Windows or Android to Google Cast devices and compatible Jellyfin players. Transfer a video at your current position and control playback from Lumora.

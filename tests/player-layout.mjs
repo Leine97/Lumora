@@ -122,6 +122,19 @@ try {
       await page.waitForSelector(".imageButton:focus");
       await press("Enter");
       await page.waitForSelector(".details .primary:focus");
+      assert.equal(await page.locator(".deleteMedia").count(), 0);
+      await press("ArrowDown");
+      await page.waitForSelector(".viewSeries:focus");
+      await press("ArrowRight");
+      await page.waitForSelector(".detailLinks [aria-expanded]:focus");
+      await press("ArrowUp");
+      await page.locator(".details .mediaMore").focus();
+      await press("Enter");
+      await page.waitForSelector(".videoMenu:popover-open .deleteMedia");
+      assert.equal(await page.locator(".deleteMedia:focus").count(), 0);
+      await page.evaluate(() => window.lumoraBack());
+      await page.waitForSelector(".details .mediaMore:focus");
+      await page.locator(".details .primary").focus();
       await press("Enter");
       await page.waitForFunction(
         () => document.querySelector("video")?.currentTime > 0,
@@ -158,7 +171,12 @@ try {
       continue;
     }
     await page.locator(".card .caption").first().tap();
-    await page.locator(".details .refreshMedia").waitFor();
+    await page.locator(".details .mediaMore").waitFor();
+    assert.equal(await page.locator(".deleteMedia").count(), 0);
+    await page.locator(".details .mediaMore").tap();
+    await page.locator(".videoMenu .refreshMedia").waitFor();
+    await page.locator(".videoMenu .deleteMedia").waitFor();
+    await page.keyboard.press("Escape");
     async function shot(key) {
       await page.waitForTimeout(120);
       if (process.env.LUMORA_PREVIEW)

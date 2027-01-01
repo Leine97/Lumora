@@ -160,26 +160,8 @@ function Confirm({
     </dialog>
   );
 }
-export function RefreshMedia({ i, ...props }: Common & { i: Item }) {
-  const [open, show] = useState(false);
-  return (
-    <>
-      <button
-        className="round refreshMedia"
-        title={tr("Refresh metadata")}
-        onClick={() => show(true)}
-      >
-        <RefreshCw />
-      </button>
-      {open && (
-        <Confirm
-          {...props}
-          action={scan(i.Id, i.Name, true)}
-          close={() => show(false)}
-        />
-      )}
-    </>
-  );
+export function RefreshMedia({ i, ...props }: Common & { i: Item; close: () => void }) {
+  return <Confirm {...props} action={scan(i.Id, i.Name, true)} />;
 }
 export function Admin(props: Common & { revision: number }) {
   const [libs, set] = useState<Library[]>([]),

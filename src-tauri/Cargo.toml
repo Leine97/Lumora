@@ -1,6 +1,6 @@
 [package]
 name = "lumora"
-version = "0.8.0"
+version = "0.8.1"
 description = "Windows and Android player for Jellyfin"
 authors = ["Leine97"]
 license = "GPL-3.0-only"

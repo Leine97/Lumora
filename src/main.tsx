@@ -258,6 +258,7 @@ function ConfirmDelete({
   );
 }
 type MediaTarget = {
+  refreshMetadata?: () => void;
   i: Item;
   row?: Row;
   episodes?: Item[];
@@ -604,6 +605,12 @@ function MediaActions({ target, close }: { target: Popup; close: () => void }) {
           )}
         </button>
       )}
+      {target.refreshMetadata && (
+        <button className="refreshMedia" onClick={target.refreshMetadata}>
+          <RefreshCw />
+          {tr("Refresh metadata")}
+        </button>
+      )}
       {askDelete && deletableMedia(i) && (
         <button className="deleteMedia" onClick={() => askDelete(i)}>
           <Trash2 />
@@ -948,6 +955,7 @@ function Details({ value }: { value: Item }) {
     [season, pick] = useState<number>(),
     [loading, wait] = useState(true);
   const [finding, findSubs] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const i = data(full),
     series = i.Type === "Series",
     seasons = [...new Set(eps.map((v) => v.ParentIndexNumber ?? 1))];
@@ -1043,18 +1051,20 @@ function Details({ value }: { value: Item }) {
     };
   }, [value.Id, refresh]);
   const target = series ? first : i;
+  const showMenu = (e: React.MouseEvent) =>
+    mediaMenu(e, {
+      i,
+      details: true,
+      episodes: loading ? undefined : all,
+      refreshMetadata: admin ? () => setRefreshing(true) : undefined,
+    });
+  const canFind = subtitlesAllowed && ["Movie", "Episode"].includes(i.Type);
   return (
     <>
-      <section
-        className="hero details"
-        onContextMenu={(e) =>
-          mediaMenu(e, {
-            i,
-            details: true,
-            episodes: loading ? undefined : all,
-          })
-        }
-      >
+      {admin && refreshing && (
+        <RefreshMedia i={i} s={s} warn={warn} refresh={reload} close={() => setRefreshing(false)} />
+      )}
+      <section className="hero details" onContextMenu={showMenu}>
         <Cover i={i} wide large />
         <div className="copy">
           <small>
@@ -1087,55 +1097,52 @@ function Details({ value }: { value: Item }) {
             )}
             <Favorite i={i} />
             <SaveVideo i={i} />
-            {admin && <RefreshMedia i={i} s={s} warn={warn} refresh={reload} />}
+            {admin && (
+              <button
+                className="round mediaMore"
+                aria-label={tr("More options for ") + i.Name}
+                title={tr("More")}
+                onClick={showMenu}
+              >
+                <Ellipsis />
+              </button>
+            )}
             {watchControl("title")}
           </div>
         </div>
       </section>
       <div className="synopsis">
         {i.Overview && <p>{i.Overview}</p>}
-        {askDelete && deletableMedia(i) && (
-          <button
-            className="secondary deleteMedia"
-            onClick={() => askDelete(i)}
-          >
-            <Trash2 />
-            {tr("Delete from server")}
-          </button>
-        )}
-        {subtitlesAllowed && ["Movie", "Episode"].includes(i.Type) && (
-          <>
-            <button
-              className="secondary"
-              aria-expanded={finding}
-              onClick={() => findSubs(!finding)}
-            >
-              <Captions />
-              {tr("Find subtitles")}
-            </button>
-            {finding && (
-              <SubtitleSearch
-                s={s}
-                item={i}
-                done={() => {
-                  reload();
-                }}
-              />
+        {(i.SeriesId || canFind) && (
+          <div className="detailLinks">
+            {i.SeriesId && (
+              <button
+                className="secondary viewSeries"
+                onClick={() =>
+                  go({
+                    title: fullName(i),
+                    detail: { Id: i.SeriesId!, Name: fullName(i), Type: "Series" },
+                  })
+                }
+              >
+                <Tv />
+                {tr("View series")}
+              </button>
             )}
-          </>
+            {canFind && (
+              <button
+                className="secondary"
+                aria-expanded={finding}
+                onClick={() => findSubs(!finding)}
+              >
+                <Captions />
+                {tr("Find subtitles")}
+              </button>
+            )}
+          </div>
         )}
-        {i.SeriesId && (
-          <button
-            className="secondary"
-            onClick={() =>
-              go({
-                title: fullName(i),
-                detail: { Id: i.SeriesId!, Name: fullName(i), Type: "Series" },
-              })
-            }
-          >
-            {tr("View series")} <ChevronRight />
-          </button>
+        {canFind && finding && (
+          <SubtitleSearch s={s} item={i} done={reload} />
         )}
       </div>
       {series && (
@@ -1191,15 +1198,6 @@ function Details({ value }: { value: Item }) {
                       <span>{length(seconds(v))}</span>
                     </button>
                     <SaveVideo i={v} row />
-                    {askDelete && (
-                      <button
-                        className="icon deleteMedia"
-                        title={tr("Delete from server")}
-                        onClick={() => askDelete(v)}
-                      >
-                        <Trash2 />
-                      </button>
-                    )}
                     <button
                       title={
                         v.UserData?.Played
@@ -1211,6 +1209,16 @@ function Details({ value }: { value: Item }) {
                     >
                       <Check />
                     </button>
+                    {askDelete && (
+                      <button
+                        className="icon mediaMore"
+                        aria-label={tr("More options for ") + v.Name}
+                        title={tr("More")}
+                        onClick={(e) => mediaMenu(e, { i: v })}
+                      >
+                        <Ellipsis />
+                      </button>
+                    )}
                   </div>
                 ))}
         </>

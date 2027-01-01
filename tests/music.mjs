@@ -494,7 +494,9 @@ try {
   await click(".confirmDelete .secondary");
   assert.equal(await p.evaluate(() => window.deleted), undefined);
   await series.locator(".imageButton").click({ position: { x: 50, y: 45 } });
-  await click(".synopsis .deleteMedia");
+  await click(".details .mediaMore");
+  assert.equal(await p.locator("main .deleteMedia").count(), 0);
+  await click(".videoMenu .deleteMedia");
   await p
     .locator(".confirmDelete")
     .getByText("Delete series", { exact: true })
@@ -525,7 +527,9 @@ try {
     .locator(".card .imageButton")
     .first()
     .click({ position: { x: 50, y: 45 } });
-  await click(".synopsis .deleteMedia");
+  await click(".details .mediaMore");
+  assert.equal(await p.locator("main .deleteMedia").count(), 0);
+  await click(".videoMenu .deleteMedia");
   await click(".confirmDelete .primary");
   await p.locator(".confirmDelete").waitFor({ state: "detached" });
   assert.deepEqual(await p.evaluate(() => window.deleted), [
