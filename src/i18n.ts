@@ -711,6 +711,12 @@ const de: Record<string, string> = {
     "Berechtigungen geändert. Öffne das Konto erneut.",
   "Session expired. Sign out and sign in again.":
     "Sitzung abgelaufen. Melde dich erneut an.",
+  "Can't connect to Jellyfin": "Keine Verbindung zu Jellyfin",
+  "Check your connection or try again when the server is available.":
+    "Prüfe deine Verbindung oder versuche es erneut, wenn der Server wieder erreichbar ist.",
+  "Unable to access your library": "Kein Zugriff auf deine Bibliothek",
+  "Couldn't load your library": "Bibliothek konnte nicht geladen werden",
+  "Try again in a moment.": "Versuche es gleich noch einmal.",
   "Your account does not have permission for this action.":
     "Dein Konto hat keine Berechtigung für diese Aktion.",
   " · Update": " · Aktualisieren",

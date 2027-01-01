@@ -232,6 +232,43 @@ label.check {
   height: 38px;
   color: var(--muted);
 }
+.empty.libraryNotice {
+  height: auto;
+  min-height: 60vh;
+  padding: 28px 0;
+  text-align: center;
+}
+.libraryNotice > svg {
+  color: var(--accent);
+}
+.libraryNotice h2 {
+  justify-content: center;
+  text-wrap: balance;
+  margin: 0;
+  color: #f5f6f7;
+}
+.libraryNotice p {
+  max-width: 38ch;
+  margin: 8px auto 4px;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.noticeActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.noticeSignOut {
+  color: var(--muted);
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 20px;
+}
+.noticeSignOut:hover {
+  color: white;
+  background: #ffffff10;
+}
 .welcome {
   display: grid;
   grid-template-columns: 1.05fr 1fr;

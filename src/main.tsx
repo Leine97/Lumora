@@ -73,6 +73,7 @@ import {
   Check,
   Star,
   RefreshCw,
+  CloudOff,
   LogOut,
   Eye,
   EyeOff,
@@ -1727,13 +1728,28 @@ function Settings({ out, folders }: { out: () => void; folders: Item[] }) {
     </>
   );
 }
+function libraryNotice(reason: unknown) {
+  const message = String(reason);
+  if (/^(Session expired\.|Your account does not have permission)/.test(message))
+    return { title: "Unable to access your library", detail: message };
+  if (/^(Jellyfin returned (408|50[0234]) |Could not connect to Jellyfin|Jellyfin took too long)/.test(message))
+    return {
+      title: "Can't connect to Jellyfin",
+      detail: "Check your connection or try again when the server is available.",
+    };
+  return {
+    title: "Couldn't load your library",
+    detail: "Try again in a moment.",
+  };
+}
+
 function Shell({ s, out }: { s: Session; out: () => void }) {
   const [pages, nav] = useState<Page[]>([{ title: "Home" }]),
     page = pages.at(-1)!,
     [q, search] = useState(""),
     [h, home] = useState(homeData),
     [folders, libs] = useState<Item[]>([]),
-    [problem, fail] = useState(""),
+    [problem, fail] = useState<ReturnType<typeof libraryNotice>>(),
     [loading, wait] = useState(true),
     [refresh, bump] = useState(0),
     [patch, patches] = useState<Record<string, UserData>>({}),
@@ -2108,12 +2124,12 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
   }, [q, playing, page]);
   useEffect(() => {
     let alive = true;
-    fail("");
+    fail(undefined);
     wait(true);
     const watchJob = watching(
       s,
       () => alive,
-      warn,
+      (error) => warn(libraryNotice(error).title),
       (resume) => {
         if (alive)
           home((old) => (old.resume.length ? old : { ...old, resume }));
@@ -2198,8 +2214,8 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
       if (!alive) return;
       wait(false);
       const bad = r.filter((x) => x.status === "rejected");
-      if (bad.length >= 4) fail(String(bad[0].reason));
-      else if (bad.length) warn(bad[0].reason);
+      if (bad.length === jobs.length) fail(libraryNotice(bad[0].reason));
+      else if (bad.length) warn(libraryNotice(bad[0].reason).title);
     });
     return () => {
       alive = false;
@@ -2529,24 +2545,28 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
               />
             ) : page.title === "Home" ? (
               problem ? (
-                <div className="empty">
-                  <p>{tr(problem)}</p>
-                  {!!downloads.catalog.list.length && (
-                    <button
-                      className="primary"
-                      onClick={() => go({ title: "Downloads" })}
-                    >
-                      <Download />
-                      {tr("Watch downloads")}
+                <div className="empty libraryNotice">
+                  <CloudOff aria-hidden="true" />
+                  <div role="status">
+                    <h2>{tr(problem.title)}</h2>
+                    <p>{tr(problem.detail)}</p>
+                  </div>
+                  <div className="noticeActions">
+                    <button className="primary" onClick={() => bump((x) => x + 1)}>
+                      <RefreshCw />
+                      {tr("Retry")}
                     </button>
-                  )}
-                  <button
-                    className="secondary"
-                    onClick={() => bump((x) => x + 1)}
-                  >
-                    {tr("Retry")}
-                  </button>
-                  <button className="secondary" onClick={out}>
+                    {!!downloads.catalog.list.length && (
+                      <button
+                        className="secondary"
+                        onClick={() => go({ title: "Downloads" })}
+                      >
+                        <Download />
+                        {tr("Watch downloads")}
+                      </button>
+                    )}
+                  </div>
+                  <button className="noticeSignOut" onClick={out}>
                     {tr("Sign out")}
                   </button>
                 </div>
