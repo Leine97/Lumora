@@ -3,25 +3,20 @@
 <p align="center">An independent movie, TV and music player for <a href="https://jellyfin.org/">Jellyfin</a> on Windows, Android and Android TV.</p>
 <p align="center"><a href="https://github.com/Leine97/Lumora/releases/latest"><strong>Download Lumora</strong></a> · <a href="#get-started">Get started</a> · <a href="https://github.com/Leine97/Lumora/issues/new/choose">Report a bug or suggest a feature</a></p>
 
-![Lumora on Windows with the sample library open](docs/images/windows.jpg)
+![Lumora on Windows with the sample library open](docs/images/0.7.2/windows.jpg)
 
 <p align="center">
-  <img src="docs/images/android-home.jpg" width="31%" alt="Continue watching on Android">
-  <img src="docs/images/android-details.jpg" width="31%" alt="Episode details on Android">
-  <img src="docs/images/android-series.jpg" width="31%" alt="Series library on Android">
+  <img src="docs/images/0.7.2/android-home.jpg" width="31%" alt="Continue watching on Android">
+  <img src="docs/images/0.7.2/android-details.jpg" width="31%" alt="Episode details on Android">
+  <img src="docs/images/0.7.2/android-series.jpg" width="31%" alt="Series library on Android">
 </p>
 
-<details>
-<summary>See the music player on Windows</summary>
-
-![Music home with recently added albums, recently played tracks and playback controls](docs/images/windows-music.jpg)
-
-</details>
+![Music home with recently added albums, recently played tracks and playback controls](docs/images/0.7.2/windows-music.jpg)
 
 <details>
 <summary>See Lumora on Android TV</summary>
 
-![Browsing Continue watching with the TV remote](docs/images/android-tv.jpg)
+![Browsing Continue watching with the TV remote](docs/images/0.7.2/android-tv.jpg)
 
 </details>
 
