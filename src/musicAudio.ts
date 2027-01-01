@@ -1,6 +1,7 @@
 import { Item, Session, query } from "./client";
 import { read } from "./musicData";
 import { connectOutput } from "./OutputSetting";
+import { VlcMusic } from "./VlcMusic";
 
 export const bands = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 export const presets: Record<string, number[]> = {
@@ -35,6 +36,24 @@ export function source(
   );
 }
 export function deck(s: Session, i: Item, warn: (e: unknown) => void) {
+  if (s.vlc && !s.demo) {
+    const audio = new VlcMusic(() => {
+      const bands = read(s, "eq", presets.Flat);
+      const gain = read(s, "normalize", false)
+        ? Math.max(-24, Math.min(10, i.NormalizationGain || 0))
+        : 0;
+      return { bands, preamp: gain - Math.max(0, ...bands) };
+    });
+    window.addEventListener("musicEQ", audio.equalize);
+    return {
+      audio,
+      ready: Promise.resolve(),
+      release() {
+        window.removeEventListener("musicEQ", audio.equalize);
+        audio.dispose();
+      },
+    };
+  }
   const audio = new Audio();
   audio.crossOrigin = "anonymous";
   const output = connectOutput(audio);

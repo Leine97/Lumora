@@ -3,10 +3,11 @@
 use super::{Result, Value, json};
 use libloading::Library;
 use std::{
+    collections::HashMap,
     ffi::{CStr, CString, c_char, c_void},
     io::{Read, Write},
     sync::{
-        Arc, Mutex,
+        Arc, LazyLock, Mutex,
         atomic::{AtomicU32, Ordering},
     },
 };
@@ -251,7 +252,13 @@ impl Drop for Player {
     }
 }
 static DLL: Mutex<Option<Arc<Api>>> = Mutex::new(None);
+// The outgoing song and the next song can overlap during a crossfade.
+static MUSIC: LazyLock<Mutex<HashMap<String, Player>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 pub fn shutdown() {
+    if let Ok(mut decks) = MUSIC.lock() {
+        decks.clear();
+    }
     if let Ok(mut slot) = CURRENT.lock() {
         slot.take();
     }
@@ -283,6 +290,10 @@ impl Player {
             ];
             let dialogue = args["dialogue"] == true;
             let night = args["night"] == true;
+            let music = args["music"] == true;
+            if music {
+                options.extend([c"--no-video", c"--no-spdif", c"--no-equalizer-vlcfreqs"]);
+            }
             if dialogue || night {
                 options.push(c"--no-spdif");
             }
@@ -329,14 +340,16 @@ impl Player {
                 (api.release)(core);
                 return Err("Cannot create player".into());
             }
-            (api.video_set_callbacks)(
-                p,
-                lock,
-                std::ptr::null_mut(),
-                display,
-                (&*frames as *const Frames).cast_mut().cast(),
-            );
-            (api.video_set_format_callbacks)(p, format, std::ptr::null_mut());
+            if !music {
+                (api.video_set_callbacks)(
+                    p,
+                    lock,
+                    std::ptr::null_mut(),
+                    display,
+                    (&*frames as *const Frames).cast_mut().cast(),
+                );
+                (api.video_set_format_callbacks)(p, format, std::ptr::null_mut());
+            }
             let mut this = Self {
                 api: api.clone(),
                 core: core as usize,
@@ -413,6 +426,9 @@ impl Player {
                 this.set_output(name);
             }
             this.update("settings", args);
+            if music {
+                this.equalize(args);
+            }
             if (api.media_player_play)(p) < 0 {
                 return Err("Cannot start video".into());
             }
@@ -420,6 +436,24 @@ impl Player {
                 (api.audio_set_volume)(p, 0);
             }
             Ok(this)
+        }
+    }
+    fn equalize(&self, args: &Value) {
+        let Some(bands) = args["bands"].as_array().filter(|b| b.len() == 10) else {
+            return;
+        };
+        unsafe {
+            let eq = (self.api.audio_equalizer_new)();
+            if eq.is_null() {
+                return;
+            }
+            let db = |v: &Value| v.as_f64().unwrap_or_default().clamp(-20., 20.) as f32;
+            (self.api.audio_equalizer_set_preamp)(eq, db(&args["preamp"]));
+            for (i, band) in bands.iter().enumerate() {
+                (self.api.audio_equalizer_set_amp_at_index)(eq, db(band), i as u32);
+            }
+            (self.api.media_player_set_equalizer)(self.player as Ptr, eq);
+            (self.api.audio_equalizer_release)(eq);
         }
     }
     // WebView2 hashes device IDs per origin. Match the Windows friendly
@@ -487,6 +521,7 @@ impl Player {
             let api = &self.api;
             let p = self.player as Ptr;
             match action {
+                "equalize" => self.equalize(args),
                 "output" => self.set_output(args["output"].as_str().unwrap_or_default()),
                 "pause" => (api.media_player_set_pause)(p, 1),
                 "play" => (api.media_player_set_pause)(p, 0),
@@ -524,6 +559,29 @@ static CURRENT: Mutex<Option<Player>> = Mutex::new(None);
 pub fn command(window: tauri::WebviewWindow, args: Value) -> Result<Value> {
     let id = args["id"].as_str().ok_or("Missing session")?.to_owned();
     let action = args["action"].as_str().ok_or("Missing action")?;
+    if args["music"] == true {
+        let mut decks = MUSIC.lock().map_err(|_| "Music unavailable")?;
+        match action {
+            "open" => {
+                decks.remove(&id);
+                if decks.len() >= 3 {
+                    return Err("Too many active music players".into());
+                }
+                let player = Player::open(id.clone(), &args, Frames::new(0, false))?;
+                decks.insert(id, player);
+            }
+            "stop" => {
+                decks.remove(&id);
+            }
+            _ => {
+                return Ok(decks
+                    .get_mut(&id)
+                    .ok_or("Stale song")?
+                    .update(action, &args));
+            }
+        }
+        return Ok(Value::Null);
+    }
     let mut slot = CURRENT.lock().map_err(|_| "Unavailable")?;
     if action == "open" {
         slot.take();

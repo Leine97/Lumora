@@ -174,7 +174,9 @@ try {
       r.fulfill({ status: 302, headers: { location: "/art/preview0.mp4" } }),
     );
     await p.goto(server.resolvedUrls.local[0]);
+    assert.equal(await p.locator("nav").getByText("Watch together").count(), 0);
     await p
+      .locator("header")
       .getByRole("button", { name: "Watch together", exact: true })
       .click();
   }

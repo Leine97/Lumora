@@ -203,7 +203,7 @@ export default function Player({
     serial = useRef(Promise.resolve());
   const effects = useRef<ReturnType<typeof videoAudio> | null>(null);
   useEffect(() => {
-    if (native) return;
+    if (native || (s.vlc && !android && !s.demo)) return;
     if (
       !effects.current &&
       (sound.dialogue || sound.night || sync > 0) &&
@@ -571,9 +571,8 @@ export default function Player({
     const engine =
       s.vlc &&
       !s.demo &&
-      !force &&
-      burn < 0 &&
-      (usingDownload || quality === 0 || quality === DIRECT_ONLY)
+      (!android || (!force && burn < 0 &&
+        (usingDownload || quality === 0 || quality === DIRECT_ONLY)))
         ? new VlcVideo(canvas.current, picture)
         : null;
     const v = (video.current = engine ?? html);
@@ -754,7 +753,7 @@ export default function Player({
     };
     v.onloadedmetadata = () => {
       v.playbackRate = room ? 1 : +(localStorage.speed || 1);
-      if (Number.isFinite(v.duration)) setDuration(v.duration);
+      if (Number.isFinite(v.duration) && v.duration > 0) setDuration(v.duration);
       if (!configured) {
         configured = true;
         if (!engine && start.current > 0 && start.current < v.duration)
@@ -808,6 +807,9 @@ export default function Player({
       report("Progress");
     };
     v.ontimeupdate = () => {
+      // Adaptive streams may publish their duration after the first frame.
+      if (engine && Number.isFinite(v.duration) && v.duration > 0)
+        setDuration(v.duration);
       room?.check(v);
       setTime(v.currentTime);
       if (started && Date.now() - last > 10000) {
@@ -921,7 +923,7 @@ export default function Player({
             MaxStreamingBitrate: bitrate,
             MaxStaticBitrate: bitrate,
             DirectPlayProfiles:
-              directOnly || engine
+              directOnly || (engine && direct)
                 ? [{ Type: "Video" }]
                 : direct
                   ? profile.DirectPlayProfiles
@@ -959,7 +961,7 @@ export default function Player({
       if (gone) return;
       const original =
         direct && info.MediaSources?.find((m) => m.SupportsDirectPlay);
-      if (engine && !original && !directOnly) {
+      if (engine && direct && !original && !directOnly) {
         transcode(true);
         return;
       }
@@ -985,7 +987,7 @@ export default function Player({
           tracks.find((t) => t.Type === "Audio" && t.IsDefault) ??
           tracks.find((t) => t.Type === "Audio");
         if (
-          !engine &&
+          (!engine || !original) &&
           match &&
           match.Index !==
             (original ? fileDefault?.Index : src.DefaultAudioStreamIndex)
@@ -1043,6 +1045,12 @@ export default function Player({
         );
       }
       const local = s.media + path + url.search;
+      if (engine) {
+        // Jellyfin has already selected the audio track for this HLS rendition.
+        watchStall();
+        engine.open(local, start.current, hold.current, -1, false, true);
+        return;
+      }
       const Hls = (await import("hls.js")).default;
       if (gone) return;
       watchStall();

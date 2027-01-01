@@ -12,6 +12,13 @@
 </p>
 
 <details>
+<summary>See the music player on Windows</summary>
+
+![Music home with recently added albums, recently played tracks and playback controls](docs/images/windows-music.jpg)
+
+</details>
+
+<details>
 <summary>See Lumora on Android TV</summary>
 
 ![Browsing Continue watching with the TV remote](docs/images/android-tv.jpg)
@@ -38,4 +45,4 @@ Lumora uses Rust, Tauri and React. See the [build guide](docs/development.md), [
 
 ## License
 
-© 2026 Leine97 · [GPL-3.0-only](LICENSE) · [Required attribution](NOTICE) · [Third-party notices](THIRD-PARTY-NOTICES.txt) · [Sample photography](docs/photos.md)
+© 2027 Leine97 · [GPL-3.0-only](LICENSE) · [Required attribution](NOTICE) · [Third-party notices](THIRD-PARTY-NOTICES.txt) · [Sample photography](docs/photos.md)

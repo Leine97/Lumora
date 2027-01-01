@@ -8,9 +8,10 @@ npm test
 cargo test --locked --release --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml
 cargo build --locked --release --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml --example fixture
 node tests/windows.mjs
+node tests/windows.mjs --native-playback
 ```
 
-Run `node tests/vlc.mjs` after building the frontend to test progress, pause, manual exit, automatic advance and decoder failure with simulated native events. The Rust test `vlc_decodes_sample` decodes local video with the bundled Windows engine. The Windows WebView fixture explicitly selects the browser engine for its HTML video and HLS assertions.
+Run `node tests/vlc.mjs` after building the frontend to test progress, pause, manual exit, automatic advance and decoder failure with simulated native events. The Rust test `vlc_decodes_sample` decodes local video with the bundled Windows engine. The Windows fixture uses the browser engine for its HTML video and HLS assertions by default. With `--native-playback` it uses the bundled Windows engine for HLS and silent music, including the MP3 fallback. It prints the host PID so you can check audio session ownership in Windows.
 
 The browser checks use the sample library at three window sizes, including the episode list and timed WebVTT subtitles. The Windows test launches a separate WebView2 profile and a mock Jellyfin server on loopback. It checks sign-in, session restore, Spotlight ordering and fallback, favorites, direct play, subtitles, HLS, progress and sign-out using local media.
 

@@ -2206,6 +2206,16 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
     };
   }, [refresh]);
   const current = q ? "Search" : page.title;
+  const collectionsInLibraries =
+    !android &&
+    folders.some(
+      (f) =>
+        f.CollectionType?.toLowerCase() === "boxsets" ||
+        f.Name.trim().toLowerCase() === "collections",
+    );
+  const canWatchTogether = ["CreateAndJoinGroups", "JoinGroups"].includes(
+    access,
+  );
   const link = (name: string, folder?: Item) => {
     const playlists = folder && isPlaylistView(folder);
     const Icon = playlists
@@ -2298,7 +2308,12 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
               />
             ) : (
               <>
-                {sections.slice(0, 4).map(([v]) => link(v))}
+                {sections
+                  .slice(0, 4)
+                  .filter(
+                    ([v]) => v !== "Collections" || !collectionsInLibraries,
+                  )
+                  .map(([v]) => link(v))}
                 {musicViews.map((f) => (
                   <button
                     key={f.Id}
@@ -2313,11 +2328,11 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
                 ))}
                 <small>{tr("YOUR SHELF")}</small>
                 {seerr === "Connected" && link("Upcoming")}
-                {["CreateAndJoinGroups", "JoinGroups"].includes(access) &&
-                  link("Watch together")}
+                {android && canWatchTogether && link("Watch together")}
                 {seerr === "Connected" && link("Requests")}
                 {sections
                   .slice(4)
+                  .filter(([v]) => android || v !== "Continue watching")
                   .filter(([v]) => !s.demo || v !== "Downloads")
                   .map(([v]) => link(v))}
                 {!s.demo &&
@@ -2416,6 +2431,18 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
             {s.demo && (
               <button className="demo" onClick={out}>
                 {tr("Sample library")} <LogOut />
+              </button>
+            )}
+            {!android && !page.music && canWatchTogether && (
+              <button
+                className={
+                  "icon " + (current === "Watch together" || group ? "on" : "")
+                }
+                title={tr("Watch together")}
+                aria-label={tr("Watch together")}
+                onClick={() => go({ title: "Watch together" })}
+              >
+                <Users />
               </button>
             )}
             <button

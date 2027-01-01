@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.2](https://github.com/Leine97/Lumora/releases/tag/v0.7.2)
+
+- Windows now uses LibVLC for music and transcoded video as well as direct video playback.
+- Find Watch Together beside Refresh on Windows. Use Show all on Home for Continue watching. Collections appears once when it is already listed under Libraries.
+- Music home now shows only pinned items above the shelves. Section switches and reorder controls sit on the same row.
+
 ## [0.7.1](https://github.com/Leine97/Lumora/releases/tag/v0.7.1)
 
 - Customize Music home, pin albums and browse each artist's songs, discography and collaborations.

@@ -17,6 +17,10 @@ export class VlcVideo {
   private revision = 0;
   private timer = 0;
   private lastMove = 0;
+  private hls = false;
+  private get timeout() {
+    return this.hls ? 30000 : 10000;
+  }
   private starting = false;
   private detach: () => void;
   readyState = 0;
@@ -89,7 +93,9 @@ export class VlcVideo {
     paused: boolean,
     track: number,
     software = false,
+    hls = false,
   ) {
+    this.hls = hls;
     this.position = seconds;
     this.paused = paused;
     this.active = true;
@@ -143,7 +149,8 @@ export class VlcVideo {
       return;
     }
     if (!s.video || (s.state !== 3 && s.state !== 4)) {
-      if (!this.paused && Date.now() - this.lastMove > 10000) this.fail();
+      if (!this.paused && Date.now() - this.lastMove > this.timeout)
+        this.fail();
       return;
     }
     if (!this.readyState) {
@@ -162,7 +169,8 @@ export class VlcVideo {
     }
     if (this.paused && this.starting) return;
     if (this.starting && s.time + 1 < this.position) {
-      if (Date.now() - this.lastMove > 2500) this.fail();
+      if (Date.now() - this.lastMove > (this.hls ? this.timeout : 2500))
+        this.fail();
       return;
     }
     this.starting = false;
@@ -173,7 +181,7 @@ export class VlcVideo {
     )
       return;
     if (s.time !== this.position) this.lastMove = Date.now();
-    else if (!this.paused && Date.now() - this.lastMove > 10000)
+    else if (!this.paused && Date.now() - this.lastMove > this.timeout)
       return this.fail();
     this.position = s.time;
     if (this.seeking) {

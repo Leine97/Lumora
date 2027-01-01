@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import assert from "node:assert/strict";
 const dir = mkdtempSync(join(tmpdir(), "lumora-webview-"));
+const nativePlayback = process.argv.includes("--native-playback");
 const media = readFileSync("public/art/preview0.mp4");
 const photo = readFileSync("public/art/0.jpg");
 execFileSync("ffmpeg", [
@@ -14,7 +15,10 @@ execFileSync("ffmpeg", [
   "error",
   "-i",
   "public/art/preview0.mp4",
-  "-c",
+  ...(nativePlayback
+    ? ["-f", "lavfi", "-i", "anullsrc", "-shortest", "-c:a", "aac"]
+    : []),
+  "-c:v",
   "libx264",
   "-preset",
   "ultrafast",
@@ -94,7 +98,7 @@ let rejectProgress = false;
 let badFile = false,
   library = "anime",
   japanese = true;
-let plugin = true,
+let plugin = !nativePlayback,
   transcode = false;
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
@@ -498,7 +502,7 @@ const app = spawn("src-tauri/target/release/examples/fixture.exe", [], {
   windowsHide: true,
   env: {
     // These cases directly exercise the HTML video fallback and HLS.
-    LUMORA_TEST_WEB_VIDEO: "1",
+    ...(nativePlayback ? {} : { LUMORA_TEST_WEB_VIDEO: "1" }),
     ...process.env,
     WEBVIEW2_USER_DATA_FOLDER: join(dir, "profile"),
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
@@ -506,7 +510,7 @@ const app = spawn("src-tauri/target/release/examples/fixture.exe", [], {
   },
 });
 let b, p;
-try {
+async function run() {
   for (let i = 0; i < 60 && !b; i++) {
     await delay(200);
     try {
@@ -537,6 +541,42 @@ try {
   const hero = (name) =>
     p.locator(".hero h1").filter({ hasText: name }).waitFor();
   await p.mouse.move(1, 1);
+  if (nativePlayback) {
+    p.setDefaultTimeout(25000);
+    transcode = true;
+    await p.evaluate(() => (localStorage.quality = "4"));
+    await click('header [title="Settings"]');
+    await p.locator(".spotSettings select").last().selectOption("movies");
+    await click("nav .links button");
+    await hero("Local test");
+    await click(".hero .primary");
+    await p.locator(".player.nativeVideo").waitFor();
+    await p.waitForFunction(
+      () =>
+        Number(document.querySelector(".player input[type=range]")?.value) > 3,
+    );
+    assert(log.some((v) => v.path.endsWith(".ts")));
+    assert(log.some((v) => v.body?.PlayMethod === "Transcode"));
+    console.log("Native HLS playing", app.pid);
+    await delay(1200);
+    await p.keyboard.press("Escape");
+    await p.locator(".player").waitFor({ state: "detached" });
+    await p.locator("nav").getByText("Music", { exact: true }).click();
+    await click(".musicRail button");
+    await click(".albumHead .primary");
+    await p.locator('[title="Pause music"]').waitFor();
+    await click('[title="Next track"]');
+    await p.locator(".musicBar").getByText("The long way").waitFor();
+    await p.locator('[title="Pause music"]').waitFor();
+    await delay(1000);
+    assert(log.some((r) => r.path === "/Audio/song1/stream.mp3"));
+    assert(!urls.some((url) => url.includes("/Audio/")));
+    console.log("Native music playing", app.pid);
+    await delay(1200);
+    await click('[title="Pause music"]');
+    await p.locator('[title="Play music"]').waitFor();
+    return;
+  }
   await p.locator('.spotlight .dots [title="First pick"]').waitFor();
   const first = await p.locator(".spotlight h1").innerText();
   assert(["First pick", "Second pick"].includes(first));
@@ -1018,7 +1058,12 @@ try {
   const expiry = p.getByLabel("Continue watching · Hide after");
   assert.equal(await expiry.inputValue(), "12");
   await expiry.selectOption("0");
-  await navTo("Continue watching");
+  await navTo("Home");
+  assert.equal(
+    await p.locator("nav").getByText("Continue watching").count(),
+    0,
+  );
+  await watching.getByText("Show all", { exact: true }).click();
   await p.locator(".grid").getByText("Older movie", { exact: true }).waitFor();
   assert.equal(await p.locator(".grid .caption").count(), 3);
   testDates = false;
@@ -1038,12 +1083,11 @@ try {
   rowPlugin = true;
   await menuAction(rail("Continue watching"), "Remove from Continue watching");
   await rail("Continue watching").waitFor({ state: "detached" });
-  await navTo("Continue watching");
-  await p.getByText("Nothing to show yet.").waitFor();
   assert.equal(hidden.size, 2);
   assert(!log.some((r) => r.path.startsWith("/UserPlayedItems/")));
   hidden.clear();
   await click('[title="Refresh"]');
+  await watching.getByText("Show all", { exact: true }).click();
   await menuAction(p.locator(".grid"), "Mark watched");
   await p.locator(".grid .watched").waitFor();
   assert(
@@ -1105,6 +1149,9 @@ try {
   console.log(
     "Login, restore, favorite, range requests, resume, sync and logout passed",
   );
+}
+try {
+  await run();
 } catch (err) {
   console.error(log.slice(-14).map((v) => v.path));
   console.error((await p?.locator("body").innerText())?.slice(0, 320));

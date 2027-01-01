@@ -1234,7 +1234,8 @@ export function MusicLibrary({
           {home && (
             <button
               title={tr("Customize music home")}
-              className="icon"
+              aria-expanded={config}
+              className={config ? "icon on" : "icon"}
               onClick={() => configure(!config)}
             >
               <SlidersHorizontal />
@@ -1252,13 +1253,24 @@ export function MusicLibrary({
         </div>
       )}
       {home && config && (
-        <div className="panelRows">
+        <div className="panelRows homeEditor">
+          <h2>
+            {tr("Customize music home")}
+            <button
+              className="icon"
+              title={tr("Close")}
+              onClick={() => configure(false)}
+            >
+              <X />
+            </button>
+          </h2>
           {[...layout, ...rails.filter((r) => !layout.includes(r))].map(
             (r, n) => (
               <div key={r}>
                 <label>
                   <input
                     type="checkbox"
+                    role="switch"
                     checked={layout.includes(r)}
                     onChange={() => {
                       const a = layout.includes(r)
@@ -1275,6 +1287,9 @@ export function MusicLibrary({
                     <button
                       key={k}
                       className="icon"
+                      title={
+                        tr(k < 0 ? "Move up" : "Move down") + " · " + tr(r)
+                      }
                       disabled={!layout[n + k]}
                       onClick={() => {
                         const a = layout.slice();
@@ -1291,12 +1306,11 @@ export function MusicLibrary({
           )}
         </div>
       )}
-      {home && (
-        <div className="quickMusic">
-          {[...pins, ...history.slice(0, 30).map((h) => h.item)]
-            .filter((i, n, a) => a.findIndex((v) => v.Id === i.Id) === n)
-            .slice(0, 6)
-            .map((i) => (
+      {home && pins.length > 0 && (
+        <section>
+          <h2>{tr("Pinned")}</h2>
+          <div className="quickMusic">
+            {pins.map((i) => (
               <button
                 key={i.Id}
                 onContextMenu={(e) => musicMenu(e, i)}
@@ -1307,7 +1321,8 @@ export function MusicLibrary({
                 <Play fill="currentColor" />
               </button>
             ))}
-        </div>
+          </div>
+        </section>
       )}
       {artistPage && (
         <>

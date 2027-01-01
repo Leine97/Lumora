@@ -110,7 +110,9 @@ fn deletable(item: &Value, id: &str, expected: &Value) -> bool {
         && item["CanDelete"] != false
         && match item["Type"].as_str() {
             Some("Series") => expected["EntireSeries"] == true,
-            Some("Audio" | "Movie" | "Video" | "MusicVideo" | "Episode") => item["IsFolder"] != true,
+            Some("Audio" | "Movie" | "Video" | "MusicVideo" | "Episode") => {
+                item["IsFolder"] != true
+            }
             _ => false,
         }
 }
@@ -725,9 +727,24 @@ async fn vlc_video(
             .and_then(|u| u.strip_prefix(&base))
             .and_then(|p| p.split('?').next())
             .ok_or("Invalid video")?;
-        match path.split('/').collect::<Vec<_>>().as_slice() {
-            ["Videos", id, "stream"] | ["offline", id, "video"] if valid(id) => (),
-            _ => return Err("Invalid video".into()),
+        let music = cfg!(windows) && payload["music"] == true;
+        match path
+            .to_ascii_lowercase()
+            .split('/')
+            .collect::<Vec<_>>()
+            .as_slice()
+        {
+            ["offline", id, "video"] if valid(id) => (),
+            ["audio", id, "stream" | "stream.mp3"] if music && valid(id) => (),
+            ["videos", id, file]
+                if !music
+                    && valid(id)
+                    && (*file == "stream"
+                        || (cfg!(windows) && file.strip_suffix(".m3u8").is_some_and(valid))) =>
+            {
+                ()
+            }
+            _ => return Err("Invalid media".into()),
         }
     }
     tauri::async_runtime::spawn_blocking(move || {

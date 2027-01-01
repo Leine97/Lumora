@@ -375,7 +375,7 @@ try {
   assert.deepEqual(await page.locator(".calendar h3").allTextContents(), [
     "New show",
   ]);
-  await click("nav button:has-text('Watch together')");
+  await click('header [title="Watch together"]');
   await page.locator(".groupRow").waitFor();
   await shot("together");
   await page.locator(".together input").fill("Test group");

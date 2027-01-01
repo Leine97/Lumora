@@ -1,6 +1,6 @@
 {
   "productName": "Lumora",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "identifier": "app.lumora.jellyfin",
   "build": {
     "frontendDist": "../dist",
@@ -27,7 +27,7 @@
   },
   "bundle": {
     "active": true,
-    "copyright": "Copyright \u00a9 2026 Leine97",
+    "copyright": "Copyright \u00a9 2027 Leine97",
     "license": "GPL-3.0-only",
     "targets": [
       "nsis"
