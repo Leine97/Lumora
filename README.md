@@ -34,15 +34,6 @@ Sign in with your Jellyfin server address and account, or choose **Explore the s
 
 Lumora checks GitHub for updates at startup. You can dismiss an update or turn off checks in **Settings → Updates**. Windows requires [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) and may warn you about the unsigned installer and portable app.
 
-## Cast to a TV
-
-On Windows or an Android phone or tablet, select **Cast** next to Refresh and choose a device. You can also use Cast in the video player to continue watching on your TV.
-
-- **Jellyfin** · Open Lumora on Android TV or another compatible Jellyfin player and sign in to the same server.
-- **Google Cast** · Connect both devices to the same trusted local network and keep Lumora open while casting. Video playback requires Jellyfin transcoding.
-
-Select Cast again to pause, seek or stop playback.
-
 ## Development
 
 Lumora uses Rust, Tauri and React. See the [build guide](docs/development.md), [playback tests](docs/testing.md) and [security policy](SECURITY.md).
