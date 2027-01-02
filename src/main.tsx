@@ -93,6 +93,7 @@ import {
 import {
   Session,
   Item,
+  Track,
   UserData,
   api,
   list,
@@ -1773,6 +1774,10 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
     [opening, open] = useState(false);
   const spotlight = useSpotlight(s, refresh);
   const seerr = useSeerr(s, refresh);
+  const sessionSubtitles = useRef(new Map<string, Track>());
+  useEffect(() => {
+    if (!playing) sessionSubtitles.current.clear();
+  }, [playing]);
   const [subtitlesAllowed, allowSubtitles] = useState(false);
   const [sleep, setSleep] = useState(0);
   const input = useRef<HTMLInputElement>(null),
@@ -2816,6 +2821,7 @@ function Shell({ s, out }: { s: Session; out: () => void }) {
             room={playing.groupSlot ? room : undefined}
             sleep={sleep}
             setSleep={setSleep}
+            sessionSubtitles={sessionSubtitles.current}
             subtitlesAllowed={subtitlesAllowed}
             locked={locked}
             lock={lock}

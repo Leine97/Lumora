@@ -27,6 +27,8 @@ export type Track = {
   Channels?: number;
   Codec?: string;
   IsTextSubtitleStream?: boolean;
+  IsForced?: boolean;
+  IsHearingImpaired?: boolean;
   IsDefault?: boolean;
 };
 export type TileInfo = {

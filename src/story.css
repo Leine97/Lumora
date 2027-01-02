@@ -101,7 +101,7 @@
 .nextCard {
   position: absolute;
   z-index: 2;
-  bottom: max(7%, 44px);
+  bottom: 145px;
   right: max(5%, 42px);
   width: min(360px, 92vw);
   padding: 16px;
@@ -112,9 +112,7 @@
   overflow: hidden;
   cursor: auto;
 }
-.show .nextCard {
-  bottom: 145px;
-}
+
 .nextCard > div {
   display: flex;
   gap: 13px;
@@ -254,13 +252,10 @@
     padding: 0 14px 14px;
   }
   html:not(.tv) .player .nextCard {
-    bottom: 24px;
+    bottom: 106px;
     right: 4%;
     padding: 12px;
     width: min(310px, 92vw);
-  }
-  html:not(.tv) .player.show .nextCard {
-    bottom: 106px;
   }
   html:not(.tv) .player .menuTabs button {
     padding-inline: 3px;
@@ -278,15 +273,15 @@
     gap: clamp(10px, 17vw - 103px, 42px);
     left: min(50%, 67vw - 114px);
   }
-  html:not(.tv) .player.show .nextCard {
+  html:not(.tv) .player .nextCard {
     bottom: 100px;
     right: 3%;
     width: min(235px, 30vw);
     padding: 9px;
   }
-  .player.show .nextCard img,
-  .player.show .nextCard span,
-  .player.show .nextCard button svg {
+  .player .nextCard img,
+  .player .nextCard span,
+  .player .nextCard button svg {
     display: none;
   }
   .nextCard button {

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.8.2](https://github.com/Leine97/Lumora/releases/tag/v0.8.2)
+
+- The next episode remembers your subtitle language for the current viewing session.
+- Play Now stays in the same place when the playback controls appear or disappear.
+
 ## [0.8.1](https://github.com/Leine97/Lumora/releases/tag/v0.8.1)
 
 - View series and Find subtitles now have separate, evenly spaced buttons on Windows, Android and Android TV.

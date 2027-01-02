@@ -104,6 +104,13 @@ try {
                       IsDefault: true,
                     },
                     { Type: "Audio", Index: 4, DisplayTitle: "Deutsch" },
+                    ...(path.includes("/first/")
+                      ? [{ Type: "Subtitle", Index: 2, Language: "eng" }]
+                      : [
+                          { Type: "Subtitle", Index: 2, Language: "deu" },
+                          { Type: "Subtitle", Index: 6, Language: "en", IsForced: true },
+                          { Type: "Subtitle", Index: 7, Language: "en" },
+                        ]),
                   ],
                 },
               ],
@@ -317,6 +324,28 @@ try {
       await page.close();
       continue;
     }
+    if (action === "end") {
+      await page.route("**/*.vtt*", (route) =>
+        route.fulfill({ contentType: "text/vtt", body: "WEBVTT\n\n" }),
+      );
+      const cc = page.locator('.player [title="Subtitles"]');
+      await cc.evaluate((el) => el.click());
+      await page.locator('select[aria-label="Subtitle track"]').selectOption("2");
+      await cc.evaluate((el) => el.click());
+      await page.evaluate(() => (window.statusVlc.time = 12));
+      const positions = await page.locator(".nextCard .primary").evaluate((el) => {
+        const player = el.closest(".player");
+        const initial = player.className;
+        const result = [false, true].map((visible) => {
+          player.classList.toggle("show", visible);
+          const { x, y, width, height } = el.getBoundingClientRect();
+          return [x, y, width, height];
+        });
+        player.className = initial;
+        return result;
+      });
+      assert.deepEqual(positions[0], positions[1]);
+    }
     if (action === "exit") {
       await page.locator(".mainPlay").evaluate((el) => el.click());
       await page.waitForFunction(() =>
@@ -348,6 +377,11 @@ try {
       );
     const log = await page.evaluate(() => window.log);
     const opened = log.filter((x) => x.action === "open");
+    if (action === "end") {
+      const start = log.find((x) => x.ItemId === "second" && x.path === "/Sessions/Playing");
+      assert.equal(start.SubtitleStreamIndex, 7);
+      await page.locator('track[src*="/Subtitles/7/"]').waitFor({ state: "attached" });
+    }
     assert.deepEqual(
       opened.map((x) => x.seconds),
       action === "end" ? [4, 0] : [4],

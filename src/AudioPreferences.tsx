@@ -34,6 +34,35 @@ function normalize(raw: string) {
   }
 }
 
+export function subtitleMatch(tracks: Track[], wanted: Track) {
+  function language(track: Track) {
+    const code = normalize(track.Language || "");
+    if (code && code !== "und") return code;
+    const label = track.DisplayTitle?.split(/\s+[-(·]/)[0].trim();
+    return label ? languages.find((l) => l.name.toLowerCase() === label.toLowerCase())?.code : undefined;
+  }
+  const code = language(wanted);
+  const forced = (t: Track) => t.IsForced ?? /\bforced\b/i.test(t.DisplayTitle || "");
+  const sdh = (t: Track) => t.IsHearingImpaired ?? /\b(SDH|CC)\b/i.test(t.DisplayTitle || "");
+  let best: Track | undefined;
+  let score = -1;
+  for (const track of tracks) {
+    if (track.Type !== "Subtitle") continue;
+    const sameTitle = !!wanted.DisplayTitle && wanted.DisplayTitle === track.DisplayTitle;
+    if (code ? language(track) !== code : !sameTitle) continue;
+    const rank = 16 * Number(forced(track) === forced(wanted))
+      + 8 * Number(sdh(track) === sdh(wanted))
+      + 4 * Number(sameTitle)
+      + 2 * Number(wanted.Language === track.Language)
+      + Number(wanted.IsTextSubtitleStream === track.IsTextSubtitleStream);
+    if (rank > score) {
+      best = track;
+      score = rank;
+    }
+  }
+  return best;
+}
+
 export async function preferredLanguages(s: Session, i: Item) {
   const { language, libraries } = read(s);
   const base = language ? [language] : [];

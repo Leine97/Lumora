@@ -65,7 +65,7 @@ import {
   ToneCurve,
 } from "./PlaybackMenu";
 import { useSegments, SkipPrompt } from "./Segments";
-import { audioMatch, preferredLanguages } from "./AudioPreferences";
+import { audioMatch, preferredLanguages, subtitleMatch } from "./AudioPreferences";
 import "./player.css";
 type Panel = "find" | "chapters" | "episodes" | "subtitles" | "playback" | null;
 type Source = {
@@ -126,6 +126,7 @@ type Props = EpisodeActions & {
   locked: boolean;
   lock: (value: boolean) => void;
   entry: Item;
+  sessionSubtitles: Map<string, Track>;
   playlist?: Item[];
   restart: boolean;
   close: () => void;
@@ -137,6 +138,7 @@ export default function Player({
   locked,
   lock,
   entry: i,
+  sessionSubtitles,
   cast,
   room,
   sleep,
@@ -156,6 +158,7 @@ export default function Player({
   const advancing = useRef(false);
   const isLocked = useRef(locked);
   isLocked.current = locked;
+  const restoreChoice = useRef(i.SeriesId ? sessionSubtitles.get(i.SeriesId) : undefined);
   const [download] = useState(() => saved.find((r) => r.item.Id === i.Id));
   const localUrl = s.media + "/offline/" + i.Id + "/";
   const element = useRef<HTMLVideoElement>(null!),
@@ -851,6 +854,22 @@ export default function Player({
       else if (!isLocked.current) void leave();
     };
     v.onerror = problem;
+    function prepareSource(src: Source) {
+      const wanted = restoreChoice.current;
+      restoreChoice.current = undefined;
+      const match = wanted && subtitleMatch(src.MediaStreams || [], wanted);
+      if (match) {
+        subRef.current = match.Index;
+        setSub(match.Index);
+        // Bitmap subtitles require a new playback request before opening the stream.
+        if (match.IsTextSubtitleStream === false && burn !== match.Index) {
+          setBurn(match.Index);
+          return false;
+        }
+      }
+      media(src);
+      return true;
+    }
     async function load() {
       if (output) await output.ready;
       if (gone) return;
@@ -873,7 +892,7 @@ export default function Player({
       }
       if (s.demo) {
         mode("Sample preview");
-        media({
+        prepareSource({
           Id: i.Id,
           Container: "mp4",
           SupportsDirectPlay: true,
@@ -897,7 +916,7 @@ export default function Player({
         selectedAudio ??=
           tracks.find((t) => t.Type === "Audio" && t.IsDefault)?.Index ??
           tracks.find((t) => t.Type === "Audio")?.Index;
-        media({
+        prepareSource({
           Id: i.Id,
           Container: "",
           SupportsDirectPlay: true,
@@ -1013,10 +1032,10 @@ export default function Player({
         }
         if (match) selectedAudio = match.Index;
       }
+      selectedAudio ??= src.DefaultAudioStreamIndex;
+      if (!prepareSource({ ...src, DefaultAudioStreamIndex: selectedAudio })) return;
       session = info.PlaySessionId || "";
       sourceId = src.Id;
-      selectedAudio ??= src.DefaultAudioStreamIndex;
-      media({ ...src, DefaultAudioStreamIndex: selectedAudio });
       if (src.SupportsDirectPlay && direct) {
         mode("Direct play");
         watchStall();
@@ -1533,6 +1552,10 @@ export default function Player({
                   onChange={(e) => {
                     const n = +e.target.value,
                       t = subs.find((t) => t.Index === n);
+                    if (i.SeriesId) {
+                      if (t) sessionSubtitles.set(i.SeriesId, t);
+                      else sessionSubtitles.delete(i.SeriesId);
+                    }
                     const bitmap =
                       t && t.IsTextSubtitleStream === false ? n : -1;
                     if (bitmap !== burn) {
